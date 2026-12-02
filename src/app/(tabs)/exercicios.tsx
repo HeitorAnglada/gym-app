@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MUSCLE_LABEL, type MuscleGroup } from '../../data/catalog.ts';
@@ -10,6 +10,7 @@ import { dayMonth } from '../../domain/dates.ts';
 import { Fab, Label, Muted, ScreenTitle, s } from '../../ui/components.tsx';
 import { CreateExerciseSheet } from '../../ui/CreateExerciseSheet.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
+import { Text, TextInput } from '../../ui/text.tsx';
 
 type Filter = 'usados' | MuscleGroup;
 const MUSCLES = Object.keys(MUSCLE_LABEL) as MuscleGroup[];
@@ -22,17 +23,15 @@ export default function Exercicios() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter | null>(null);
   const [creating, setCreating] = useState(false);
-  const [reload, setReload] = useState(0);
+  const load = useCallback(() => {
+    listExercises(db).then((rows) => {
+      setAll(rows);
+      // Abre em "Usados" quando já existe algum exercício feito.
+      setFilter((f) => f ?? (rows.some((r) => r.times_done > 0) ? 'usados' : 'peito'));
+    });
+  }, [db]);
 
-  useFocusEffect(
-    useCallback(() => {
-      listExercises(db).then((rows) => {
-        setAll(rows);
-        // Abre em "Usados" quando já existe algum exercício feito.
-        setFilter((f) => f ?? (rows.some((r) => r.times_done > 0) ? 'usados' : 'peito'));
-      });
-    }, [db, reload]),
-  );
+  useFocusEffect(load);
 
   const shown = useMemo(() => {
     const q = fold(query.trim());
@@ -65,7 +64,7 @@ export default function Exercicios() {
             </Pressable>
           ))}
         </ScrollView>
-        {shown.length === 0 && <Muted>Nenhum exercício aqui ainda. Os que você fizer aparecem em "Usados".</Muted>}
+        {shown.length === 0 && <Muted>Nenhum exercício aqui ainda. Os que você fizer aparecem em “Usados”.</Muted>}
         {shown.map(([group, rows]) => (
           <View key={group} style={{ gap: 0 }}>
             <Label>{MUSCLE_LABEL[group as MuscleGroup]}</Label>
@@ -91,7 +90,7 @@ export default function Exercicios() {
         onCreated={() => {
           setCreating(false);
           setQuery('');
-          setReload((n) => n + 1);
+          load();
         }}
       />
     </SafeAreaView>

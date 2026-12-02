@@ -1,18 +1,19 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MUSCLE_LABEL, type MuscleGroup } from '../data/catalog.ts';
 import { addSubstitute, createSlot, exerciseIdsInRoutine, getRoutine, getSlot, listSubstitutes, setSlotMain } from '../db/editing.ts';
 import { listExercises, type ExerciseListRow } from '../db/queries.ts';
-import { addExtra, setCurrent, swapExerciseById } from '../db/workout.ts';
+import { addExtra, swapExerciseById } from '../db/workout.ts';
 import { dayMonth } from '../domain/dates.ts';
 import { formatLoad } from '../domain/editing.ts';
 import { AddButton, Chips, Label, LinkText, Muted, s } from '../ui/components.tsx';
 import { CreateExerciseSheet } from '../ui/CreateExerciseSheet.tsx';
 import { colors, fonts } from '../ui/theme.ts';
+import { Text, TextInput } from '../ui/text.tsx';
 
 /**
  * Escolher exercício, usada por "+ adicionar" (ficha), "+ substituto" e "trocar" o principal.
@@ -84,8 +85,7 @@ export default function EscolherExercicio() {
         if (!inSlot.has(exerciseId)) await addSubstitute(db, params.slot, exerciseId);
         router.back();
       } else if (mode === 'extra' && params.treino) {
-        const weId = await addExtra(db, params.treino, exerciseId);
-        await setCurrent(db, params.treino, weId);
+        await addExtra(db, params.treino, exerciseId);
         router.back();
       } else if (mode === 'trocar' && params.we) {
         await swapExerciseById(db, params.we, exerciseId);
@@ -100,7 +100,7 @@ export default function EscolherExercicio() {
   };
 
   const title = {
-    adicionar: `adicionar à ${code}`,
+    adicionar: `adicionar ao ${code}`,
     substituto: 'escolher substituto',
     principal: 'trocar principal',
     extra: 'extra · só hoje',
@@ -120,12 +120,12 @@ export default function EscolherExercicio() {
           {!query && <Chips items={chips} value={filter} onChange={setFilter} label={(c) => (c === 'usados' ? 'Usados' : MUSCLE_LABEL[c])} />}
         </View>
         {!query && !filter && <Muted>Busque pelo nome ou escolha um grupo muscular.</Muted>}
-        {query.trim() !== '' && shown.length === 0 && <Muted>Nada com "{query.trim()}" no catálogo.</Muted>}
+        {query.trim() !== '' && shown.length === 0 && <Muted>Nada com “{query.trim()}” no catálogo.</Muted>}
         {shown.map(([group, rows]) => (
           <View key={group}>
             <Label>{MUSCLE_LABEL[group as MuscleGroup]}</Label>
             {rows.map((r) => {
-              const here = inSlot.has(r.id) ? 'já neste exercício' : inRoutine.has(r.id) ? `já na ${code}` : null;
+              const here = inSlot.has(r.id) ? 'já neste exercício' : inRoutine.has(r.id) ? `já no ${code}` : null;
               return (
                 <Pressable key={r.id} onPress={() => pick(r.id)} style={({ pressed }) => [st.row, pressed && { opacity: 0.6 }]}>
                   <View style={{ flex: 1 }}>

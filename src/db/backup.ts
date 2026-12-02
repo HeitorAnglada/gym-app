@@ -20,7 +20,7 @@ export function emptyBackup(now: string): Backup {
 
 export function isBackup(value: unknown): value is Backup {
   const v = value as Backup;
-  return !!v && v.format === 'kargo-backup' && typeof v.schemaVersion === 'number' && typeof v.tables === 'object';
+  return !!v && v.format === 'kargo-backup' && typeof v.schemaVersion === 'number' && !!v.tables && typeof v.tables === 'object';
 }
 
 /** Linhas do catálogo que vem com o app. */
@@ -69,7 +69,8 @@ export function programRows(
         routine_id: routineRow.id,
         sort: si,
         main_exercise_id: exId(s.main.key),
-        sets_min: s.sets[0],
+        // a ficha tem uma quantidade só de séries: fica a maior
+        sets_min: s.sets[1],
         sets_max: s.sets[1],
         reps_min: s.reps[0],
         reps_max: s.reps[1],

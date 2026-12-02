@@ -6,11 +6,14 @@ import { Unbounded_300Light } from '@expo-google-fonts/unbounded/300Light';
 import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { DATABASE_NAME, initDatabase } from '../db/index.ts';
+import { getSettings } from '../db/settings.ts';
+import { DialogHost } from '../ui/dialog.tsx';
+import { setFontScale } from '../ui/text.tsx';
 import { colors } from '../ui/theme.ts';
 
 SplashScreen.preventAutoHideAsync();
@@ -21,20 +24,33 @@ const theme = {
 };
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Unbounded_300Light, SpaceGrotesk_500Medium, Inter_400Regular, Inter_600SemiBold, Inter_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Unbounded_300Light, SpaceGrotesk_500Medium, Inter_400Regular, Inter_600SemiBold, Inter_700Bold });
+  // Se uma fonte falhar, o app abre assim mesmo (com a fonte do sistema) em vez de travar na abertura.
+  const ready = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync();
-  }, [fontsLoaded]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!fontsLoaded) return null;
+  if (!ready) return null;
 
   return (
     <ThemeProvider value={theme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase} useSuspense>
+        <FontScaleFromSettings />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        <DialogHost />
       </SQLiteProvider>
     </ThemeProvider>
   );
+}
+
+/** Aplica o tamanho de fonte salvo nos ajustes assim que o banco abre. */
+function FontScaleFromSettings() {
+  const db = useSQLiteContext();
+  useEffect(() => {
+    getSettings(db).then((st) => setFontScale(st.fontScale)).catch(() => {});
+  }, [db]);
+  return null;
 }

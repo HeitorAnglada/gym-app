@@ -1,17 +1,19 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { deleteSet, deleteWorkout, loadWorkout, setWorkoutNote, updateSet, type SetRow, type WorkoutData, type WorkoutExerciseRow } from '../../db/workout.ts';
 import { dayMonth, WEEKDAY_LONG } from '../../domain/dates.ts';
 import { formatLoad } from '../../domain/editing.ts';
-import { roundToStep } from '../../domain/progression.ts';
+import { addLoad } from '../../domain/progression.ts';
 import { canEditWorkout, editDeadline } from '../../domain/workoutRules.ts';
 import { Field, Input, LinkText, Muted, Sheet, SheetActions, Stepper, s } from '../../ui/components.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { SummaryList, SummaryNumbers, useProgressMarks } from '../../ui/WorkoutSummary.tsx';
+import { Text } from '../../ui/text.tsx';
+import { showDialog } from '../../ui/dialog.tsx';
 
 /** Detalhe de um treino do histórico. Editável até 7 dias depois; depois fica travado. */
 export default function Sessao() {
@@ -52,7 +54,7 @@ export default function Sessao() {
           {w.routine_code ?? 'treino'}
           <Text style={{ color: colors.acaiLight }}>.</Text> {dayMonth(d)}
         </Text>
-        <Muted style={{ marginTop: -8, textTransform: 'capitalize' }}>{WEEKDAY_LONG[d.getDay()]}{w.routine_name ? ` · ${w.routine_name}` : ''}</Muted>
+        <Muted style={{ marginTop: -8 }}>{WEEKDAY_LONG[d.getDay()].replace(/^./, (c) => c.toUpperCase())}{w.routine_name ? ` · ${w.routine_name}` : ''}</Muted>
         <SummaryNumbers data={data} third="rest" />
         {editing && <Muted style={{ fontSize: 12 }}>Toque numa série para mudar carga e reps.</Muted>}
         <SummaryList
@@ -74,7 +76,7 @@ export default function Sessao() {
           <LinkText
             muted
             onPress={() =>
-              Alert.alert('Apagar este treino?', 'Ele sai do histórico, do calendário e dos gráficos.', [
+              showDialog('Apagar este treino?', 'Ele sai do histórico, do calendário e dos gráficos.', [
                 { text: 'Cancelar', style: 'cancel' },
                 { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteWorkout(db, w.id); router.back(); } },
               ])
@@ -89,8 +91,8 @@ export default function Sessao() {
         <Field label="carga (kg)">
           <Stepper
             value={formatLoad(vals.load)}
-            onMinus={() => setVals((v) => ({ ...v, load: Math.max(0, roundToStep(v.load - (setSheet?.e.step_kg ?? 2.5), setSheet?.e.step_kg ?? 2.5)) }))}
-            onPlus={() => setVals((v) => ({ ...v, load: roundToStep(v.load + (setSheet?.e.step_kg ?? 2.5), setSheet?.e.step_kg ?? 2.5) }))}
+            onMinus={() => setVals((v) => ({ ...v, load: addLoad(v.load, -(setSheet?.e.step_kg ?? 2.5)) }))}
+            onPlus={() => setVals((v) => ({ ...v, load: addLoad(v.load, setSheet?.e.step_kg ?? 2.5) }))}
           />
         </Field>
         <Field label="repetições">
