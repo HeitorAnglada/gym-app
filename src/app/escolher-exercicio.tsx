@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MUSCLE_LABEL, type MuscleGroup } from '../data/catalog.ts';
@@ -13,6 +13,7 @@ import { formatLoad } from '../domain/editing.ts';
 import { AddButton, Chips, Label, LinkText, Muted, s } from '../ui/components.tsx';
 import { CreateExerciseSheet } from '../ui/CreateExerciseSheet.tsx';
 import { colors, fonts } from '../ui/theme.ts';
+import { Text, TextInput } from '../ui/text.tsx';
 
 /**
  * Escolher exercício, usada por "+ adicionar" (ficha), "+ substituto" e "trocar" o principal.
@@ -99,7 +100,7 @@ export default function EscolherExercicio() {
   };
 
   const title = {
-    adicionar: `adicionar à ${code}`,
+    adicionar: `adicionar ao ${code}`,
     substituto: 'escolher substituto',
     principal: 'trocar principal',
     extra: 'extra · só hoje',
@@ -124,7 +125,7 @@ export default function EscolherExercicio() {
           <View key={group}>
             <Label>{MUSCLE_LABEL[group as MuscleGroup]}</Label>
             {rows.map((r) => {
-              const here = inSlot.has(r.id) ? 'já neste exercício' : inRoutine.has(r.id) ? `já na ${code}` : null;
+              const here = inSlot.has(r.id) ? 'já neste exercício' : inRoutine.has(r.id) ? `já no ${code}` : null;
               return (
                 <Pressable key={r.id} onPress={() => pick(r.id)} style={({ pressed }) => [st.row, pressed && { opacity: 0.6 }]}>
                   <View style={{ flex: 1 }}>
