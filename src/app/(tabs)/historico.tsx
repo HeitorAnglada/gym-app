@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { listWorkouts, type WorkoutListRow } from '../../db/queries.ts';
 import { daysInMonth, dayMonth, leadingBlanks, MONTH_LONG, sameDay, WEEKDAY_LONG } from '../../domain/dates.ts';
 import { Card, EmptyState, Muted, ScreenTitle, s } from '../../ui/components.tsx';
+import { Resumo } from '../../ui/Resumo.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { Text } from '../../ui/text.tsx';
 
@@ -25,6 +26,15 @@ export default function Historico() {
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [rows, setRows] = useState<WorkoutListRow[]>([]);
+  const params = useLocalSearchParams<{ vista?: string; t?: string }>();
+  const [vista, setVista] = useState<'calendario' | 'resumo'>(params.vista === 'resumo' ? 'resumo' : 'calendario');
+
+  // O atalho do Treinar abre direto no resumo (t muda a cada toque, para valer de novo).
+  const [seenT, setSeenT] = useState(params.t);
+  if (params.t !== seenT) {
+    setSeenT(params.t);
+    if (params.vista === 'resumo') setVista('resumo');
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -41,6 +51,14 @@ export default function Historico() {
     <SafeAreaView style={s.screen} edges={['top']}>
       <ScrollView contentContainerStyle={s.pad}>
         <ScreenTitle>histórico</ScreenTitle>
+        <View style={st.seg}>
+          {(['calendario', 'resumo'] as const).map((v) => (
+            <Pressable key={v} onPress={() => setVista(v)} style={[st.segItem, vista === v && st.segOn]} accessibilityRole="button" accessibilityState={{ selected: vista === v }}>
+              <Text style={[st.segText, vista === v && { color: colors.white }]}>{v === 'calendario' ? 'calendário' : 'resumo'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {vista === 'resumo' ? <Resumo /> : (<>
         <View style={st.head}>
           <Pressable hitSlop={12} onPress={() => shift(-1)}><Text style={st.arrow}>‹</Text></Pressable>
           <Text style={st.month}>{MONTH_LONG[ym.m]} {ym.y}</Text>
@@ -89,12 +107,17 @@ export default function Historico() {
             );
           })
         )}
+        </>)}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
+  seg: { flexDirection: 'row', gap: 4, backgroundColor: colors.card2, borderRadius: 12, padding: 3 },
+  segItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
+  segOn: { backgroundColor: colors.acai },
+  segText: { fontFamily: fonts.textSemi, fontSize: 13, color: colors.text2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   arrow: { fontFamily: fonts.num, fontSize: 22, color: colors.lilac },
   month: { fontFamily: fonts.num, fontSize: 20, color: colors.text },
