@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getNextRoutine, listRoutines, listWorkouts, type RoutineRow, type WorkoutListRow } from '../../db/queries.ts';
+import { loadResumo } from '../../db/resumo.ts';
 import { getSettings } from '../../db/settings.ts';
+import { streak } from '../../domain/resumo.ts';
 import { autoFinishStale, deleteWorkout, finishWorkout, getOpenWorkout, loadWorkout, startWorkout, type WorkoutData } from '../../db/workout.ts';
 import { clearOngoing } from '../../ui/alerts.ts';
 import { addDays, dayMonth, MONTH_LONG, sameDay, startOfWeek, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../domain/dates.ts';
@@ -14,6 +16,7 @@ import { Icon } from '../../ui/icons.tsx';
 import { NewProgramSheet } from '../../ui/NewProgramSheet.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { Text } from '../../ui/text.tsx';
+import { showDialog } from '../../ui/dialog.tsx';
 
 type Next = Awaited<ReturnType<typeof getNextRoutine>>;
 
@@ -22,6 +25,7 @@ export default function Inicio() {
   const [next, setNext] = useState<Next>(null);
   const [week, setWeek] = useState<WorkoutListRow[]>([]);
   const [monthCount, setMonthCount] = useState(0);
+  const [streakWeeks, setStreakWeeks] = useState(0);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<WorkoutData | null>(null);
   const [routines, setRoutines] = useState<RoutineRow[]>([]);
@@ -44,6 +48,8 @@ export default function Inicio() {
         const n = await getNextRoutine(db);
         const rs = n?.program ? await listRoutines(db, n.program.id) : [];
         const w = await listWorkouts(db, monday.toISOString(), addDays(monday, 7).toISOString());
+        const r = await loadResumo(db);
+        const sk = streak(r.workouts, new Date(), r.weekGoal).current;
         const m = await listWorkouts(db, new Date(today.getFullYear(), today.getMonth(), 1).toISOString(), new Date(today.getFullYear(), today.getMonth() + 1, 1).toISOString());
         if (alive) {
           setNowMs(Date.now());
@@ -52,6 +58,7 @@ export default function Inicio() {
           setRoutines(rs);
           setWeek(w);
           setMonthCount(m.length);
+          setStreakWeeks(sk);
         }
       })();
       return () => {
@@ -113,14 +120,19 @@ export default function Inicio() {
             );
           })}
         </View>
-        <View style={st.weekFoot}>
+        <Pressable
+          style={st.weekFoot}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir o resumo"
+          onPress={() => router.navigate({ pathname: '/historico', params: { vista: 'resumo', t: String(Date.now()) } })}
+        >
           <Muted>
             esta semana <Text style={st.strong}>{week.length} de {next?.routineCount ?? 0}</Text>
+            {streakWeeks > 1 ? <> · <Text style={st.strong}>{streakWeeks}</Text> semanas seguidas</> : <> · {MONTH_LONG[today.getMonth()]} <Text style={st.strong}>{monthCount}</Text></>}
           </Muted>
-          <Muted>
-            {MONTH_LONG[today.getMonth()]} <Text style={st.strong}>{monthCount} {monthCount === 1 ? 'treino' : 'treinos'}</Text>
-          </Muted>
-        </View>
+          <Text style={st.resumoLink}>resumo ›</Text>
+        </Pressable>
 
         {ow ? (
           <Card highlight style={{ gap: 10 }}>
@@ -190,7 +202,7 @@ export default function Inicio() {
               <LinkText
                 muted
                 onPress={() =>
-                  Alert.alert(`Finalizar o ${ow.routine_code ?? 'treino'} como está?`, 'O que você já fez fica no histórico; o resto vai como pulado.', [
+                  showDialog(`Finalizar o ${ow.routine_code ?? 'treino'} como está?`, 'O que você já fez fica no histórico; o resto vai como pulado.', [
                     { text: 'Voltar', style: 'cancel' },
                     {
                       text: 'Finalizar',
@@ -208,7 +220,7 @@ export default function Inicio() {
               <LinkText
                 muted
                 onPress={() =>
-                  Alert.alert('Descartar o treino aberto?', 'Nada dele fica no histórico.', [
+                  showDialog('Descartar o treino aberto?', 'Nada dele fica no histórico.', [
                     { text: 'Voltar', style: 'cancel' },
                     { text: 'Descartar', style: 'destructive', onPress: async () => { await deleteWorkout(db, ow.id); await clearOngoing(); setTick((n) => n + 1); } },
                   ])
@@ -258,7 +270,8 @@ const st = StyleSheet.create({
   today: { borderWidth: 2, borderColor: colors.lilac },
   dayText: { fontFamily: fonts.num, fontSize: 13, color: colors.text2 },
   dayLabel: { fontFamily: fonts.text, fontSize: 11, color: colors.grey },
-  weekFoot: { flexDirection: 'row', justifyContent: 'space-between' },
+  weekFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  resumoLink: { fontFamily: fonts.textSemi, fontSize: 13, color: colors.lilac },
   strong: { fontFamily: fonts.textSemi, color: colors.text, fontSize: 13 },
   code: { fontFamily: fonts.num, fontSize: 44, letterSpacing: -1.3, color: colors.text },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
