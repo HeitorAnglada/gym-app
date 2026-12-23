@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
@@ -31,21 +31,17 @@ export function MovementAnimation({ name, muscle, builtinKey, compact }: { name:
   return <MovementLoop movement={movement} compact={!!compact} />;
 }
 
+/** Só redesenha o que mudou de um quadro para o outro: banco, coluna e pés parados não custam nada. */
+const ShapePath = memo(function ShapePath({ d, fill = 'none', stroke, sw, op }: Shape) {
+  return (
+    <Path d={d} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" opacity={op} />
+  );
+});
+
 function Shapes({ shapes }: { shapes: Shape[] }) {
   return (
     <>
-      {shapes.map((s, i) => (
-        <Path
-          key={i}
-          d={s.d}
-          fill={s.fill ?? 'none'}
-          stroke={s.stroke}
-          strokeWidth={s.sw}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity={s.op}
-        />
-      ))}
+      {shapes.map((s, i) => <ShapePath key={i} {...s} />)}
     </>
   );
 }

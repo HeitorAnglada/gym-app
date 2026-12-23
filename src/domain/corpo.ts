@@ -4,7 +4,7 @@
  * Tudo vira uma lista de caminhos SVG (`Shape`), então o mesmo código desenha no app e em
  * qualquer página: sem imagem, sem internet.
  */
-import { figureAt, skeletonAt, type MuscleId, type Movement, type Pt, type Side, type Skeleton } from './movimento.ts';
+import { figureAt, skeletonAt, VIEW, type MuscleId, type Movement, type Pt, type Side, type Skeleton } from './movimento.ts';
 
 export interface Shape {
   d: string;
@@ -15,15 +15,23 @@ export interface Shape {
 }
 
 export const PAL = {
-  body: '#4A4A4A',
-  bodyFar: '#2C2C2C',
-  bodyLine: '#5C5C5C',
-  prop: '#8A8A8A',
-  propDark: '#1C1C1C',
-  bench: '#2B2B2B',
+  body: '#77717F',
+  bodyHi: '#958E9E',
+  bodyFar: '#46414D',
+  edge: '#242128',
+  hair: '#2B2731',
+  shorts: '#34303B',
+  shortsFar: '#26232B',
+  shoe: '#D8D4DE',
+  shoeFar: '#6A6572',
+  prop: '#A5A1AC',
+  propDark: '#29262E',
+  frame: '#4A4651',
+  bench: '#3B3643',
+  benchHi: '#575062',
   primary: '#9B55CC',
   glow: '#D29BF5',
-  secondary: '#5B2A86',
+  secondary: '#6A3399',
 };
 
 // ---------------------------------------------------------------------------
@@ -65,8 +73,12 @@ function smooth(pts: Pt[]): string {
 /** Barriga do músculo: lente de a até b, estufando `out` para o lado n e `inn` para o outro. */
 function lens(a: Pt, b: Pt, n: Pt, out: number, inn: number): string {
   const d = sub(b, a);
-  let p = unit(rotCW(d));
-  if (Math.abs(dot(p, n)) > 0.05 && dot(p, n) < 0) p = mul(p, -1);
+  const p = unit(rotCW(d));
+  if (Math.abs(dot(p, n)) > 0.05 && dot(p, n) < 0) {
+    // mesmo desenho começando pela outra ponta: todas as lentes giram para o mesmo lado,
+    // então dá para juntar várias num caminho só sem abrir furo onde se cruzam
+    return lens(b, a, n, out, inn);
+  }
   const k = 1.33;
   const c1 = plus(plus(a, mul(d, 0.3)), mul(p, out * k)), c2 = plus(plus(a, mul(d, 0.7)), mul(p, out * k));
   const c3 = plus(plus(a, mul(d, 0.7)), mul(p, -inn * k)), c4 = plus(plus(a, mul(d, 0.3)), mul(p, -inn * k));
@@ -102,39 +114,101 @@ function frame(k: Skeleton, side: Side, seg: Seg, dir: 1 | -1): Frame {
 
 const at = (fr: Frame, s: number, lat: number): Pt => plus(plus(fr.o, mul(fr.u, fr.L * s)), mul(fr.n, lat));
 
-/** Tronco de lado: [posição ao longo, frente, costas]. */
-const TORSO_SIDE: [number, number, number][] = [
-  [-0.08, 7, 9.5], [0.12, 7.5, 9.5], [0.32, 7, 8], [0.5, 8.5, 8.5], [0.7, 12, 9.5], [0.86, 12, 9.5], [0.97, 8, 8], [1.04, 4, 5],
+/** Contorno: [posição ao longo, meia-largura na frente (ou fora), nas costas (ou dentro)]. */
+type Profile = [number, number, number][];
+
+const TORSO_SIDE: Profile = [
+  [-0.1, 6, 8], [0.02, 7.5, 10.5], [0.16, 7.5, 9.5], [0.34, 7, 7], [0.52, 8.5, 8], [0.7, 12, 10], [0.84, 12.5, 10.5], [0.97, 8.5, 8.5], [1.05, 4, 5],
 ];
-/** Tronco de frente: [posição ao longo, meia-largura]. */
-const TORSO_FRONT: [number, number][] = [
-  [-0.1, 12.5], [0.12, 11], [0.36, 10], [0.6, 11.5], [0.82, 14], [0.95, 15], [1.03, 12], [1.08, 5],
+const TORSO_FRONT: Profile = [
+  [-0.12, 10, 10], [0.04, 11.5, 11.5], [0.2, 10.8, 10.8], [0.38, 10.2, 10.2], [0.6, 13, 13], [0.8, 15.8, 15.8], [0.95, 17, 17], [1.03, 12, 12], [1.1, 5, 5],
 ];
 
-function torsoPath(k: Skeleton): string {
-  const fr = frame(k, k.near, 'torso', 1);
-  if (!k.front) {
-    const front = TORSO_SIDE.map(([s, a]) => at(fr, s, a));
-    const back = TORSO_SIDE.map(([s, , b]) => at(fr, s, -b)).reverse();
-    return smooth([...front, ...back]);
-  }
-  const right = TORSO_FRONT.map(([s, w]) => plus(at(fr, s, 0), [w, 0]));
-  const left = TORSO_FRONT.map(([s, w]) => plus(at(fr, s, 0), [-w, 0])).reverse();
-  return smooth([...right, ...left]);
-}
-
-const WIDTH: Record<Seg | 'foot', [number, number]> = {
-  torso: [0, 0], uarm: [6, 4.6], farm: [4.6, 3.3], thigh: [8.5, 5.6], shin: [5.6, 3.6], foot: [3.2, 2.2],
+/** Membros com o desenho dos músculos no contorno (coxa cheia em cima, panturrilha atrás…). */
+const LIMB: Record<Exclude<Seg, 'torso'>, Profile> = {
+  uarm: [[0, 6.6, 6.6], [0.22, 7, 6.8], [0.5, 6.2, 6.2], [0.8, 4.8, 5], [1, 4.6, 4.8]],
+  farm: [[0, 4.7, 4.7], [0.25, 5.6, 5.2], [0.6, 4.3, 4.1], [1, 3.1, 3.1]],
+  thigh: [[0, 9.4, 10.2], [0.3, 10, 9.2], [0.68, 7.8, 7.2], [0.92, 6.4, 5.8], [1, 6, 5.8]],
+  shin: [[0, 6, 5.6], [0.26, 5, 7.6], [0.55, 4.3, 5.6], [0.85, 3.5, 3.5], [1, 3.4, 3.6]],
+};
+/** De frente as pernas ficam perto uma da outra: mais finas por dentro. */
+const LIMB_FRONT: typeof LIMB = {
+  ...LIMB,
+  thigh: [[0, 7.4, 7], [0.3, 7.8, 7], [0.68, 6.6, 6], [1, 5.4, 5.2]],
+  shin: [[0, 5.2, 5], [0.28, 6.2, 5.4], [0.6, 4.4, 4], [1, 3.4, 3.4]],
 };
 
-function arm(s: Side): string[] {
-  return [capsule(s.sh, s.el, ...WIDTH.uarm), capsule(s.el, s.ha, ...WIDTH.farm), circle(s.ha, 3.9)];
+function outline(fr: Frame, prof: Profile, from = 0, to = 1): string {
+  const pick = prof.filter(([t]) => t >= from && t <= to);
+  const cap = (t: number, k: number, dir: 1 | -1) => plus(at(fr, t, 0), mul(fr.u, dir * k));
+  const front = pick.map(([t, a]) => at(fr, t, a));
+  const back = pick.map(([t, , b]) => at(fr, t, -b)).reverse();
+  const [t0, a0, b0] = pick[0], [t1, a1, b1] = pick[pick.length - 1];
+  return smooth([cap(t0, (a0 + b0) / 2.4, -1), ...front, cap(t1, (a1 + b1) / 2.4, 1), ...back]);
 }
-function leg(s: Side, front: boolean): string[] {
-  const out = [capsule(s.hip, s.kn, ...WIDTH.thigh), capsule(s.kn, s.an, ...WIDTH.shin)];
-  if (!front) out.push(capsule(s.an, s.toe, ...WIDTH.foot));
-  else out.push(circle(s.an, 3.8));
-  return out;
+
+/** Tronco de frente: os dois lados são iguais, então a normal é sempre a horizontal. */
+function torsoFrame(k: Skeleton): Frame {
+  const fr = frame(k, k.near, 'torso', 1);
+  return k.front ? { ...fr, n: [1, 0] } : fr;
+}
+
+const torsoPath = (k: Skeleton) => outline(torsoFrame(k), k.front ? TORSO_FRONT : TORSO_SIDE);
+
+function limb(k: Skeleton, side: Side, seg: Exclude<Seg, 'torso'>, dir: 1 | -1, from = 0, to = 1): string {
+  return outline(frame(k, side, seg, dir), (k.front ? LIMB_FRONT : LIMB)[seg], from, to);
+}
+
+function arm(k: Skeleton, s: Side, dir: 1 | -1): string[] {
+  return [limb(k, s, 'uarm', dir), circle(s.el, 4.6), limb(k, s, 'farm', dir)];
+}
+/** Punho fechado (segurando) ou mão aberta apoiada no chão. */
+function hand(s: Side, palm: boolean): string {
+  if (palm) return capsule([s.ha[0] - 2.5, s.ha[1] + 0.5], [s.ha[0] + 7, s.ha[1] + 2], 3.4, 1.9);
+  const u = unit(sub(s.ha, s.el));
+  return capsule(plus(s.ha, mul(u, -2)), plus(s.ha, mul(u, 2.4)), 3.7, 4.1);
+}
+function leg(k: Skeleton, s: Side, dir: 1 | -1): string[] {
+  return [limb(k, s, 'thigh', dir), circle(s.kn, k.front ? 5.2 : 5.7), limb(k, s, 'shin', dir)];
+}
+
+/** Tênis: o corpo e a sola, com a sola do lado oposto ao joelho. */
+function shoe(k: Skeleton, s: Side): { body: string; sole: string } {
+  if (k.front) {
+    const c = plus(s.an, [0, 1.6]);
+    return {
+      body: smooth([[c[0] - 5, c[1] + 3.4], [c[0] - 4.8, c[1] - 1.5], [c[0], c[1] - 6], [c[0] + 4.8, c[1] - 1.5], [c[0] + 5, c[1] + 3.4]]),
+      sole: `M${P([c[0] - 4, c[1] + 3])}L${P([c[0] + 4, c[1] + 3])}`,
+    };
+  }
+  const u = unit(sub(s.toe, s.an));
+  let d = rotCW(u);
+  if (dot(d, sub(s.an, s.kn)) < 0) d = mul(d, -1);
+  const q = (x: number, y: number) => plus(s.an, plus(mul(u, x), mul(d, y)));
+  return {
+    body: smooth([q(-5.6, 4), q(-6, -1), q(-4.5, -5.5), q(3.6, -5.5), q(7, -2), q(14.5, -0.4), q(17, 2.2), q(16, 4)]),
+    sole: `M${P(q(-4.4, 3.4))}L${P(q(14.6, 3.4))}`,
+  };
+}
+
+/** Cabeça com perfil de rosto (de lado), cabelo e orelha. */
+function headShapes(k: Skeleton, back: boolean): { head: string; hair: string; ear?: string } {
+  const up = k.front ? ([0, -1] as Pt) : unit(sub(k.head, k.sh));
+  const n: Pt = k.front ? [1, 0] : rotCW(up);
+  const q = (y: number, x: number) => plus(k.head, plus(mul(up, y), mul(n, x)));
+  if (k.front) {
+    return {
+      head: smooth([q(-11, -3), q(-11, 3), q(-5, 7.6), q(3, 8.6), q(9.5, 5), q(9.5, -5), q(3, -8.6), q(-5, -7.6)]),
+      hair: back
+        ? smooth([q(-6.5, -4), q(-6.5, 4), q(-2, 8), q(4, 9), q(11, 5), q(11, -5), q(4, -9), q(-2, -8)])
+        : smooth([q(1, -9), q(5, -6), q(6.5, 0), q(5, 6), q(1, 9), q(7, 9.4), q(12, 4), q(12, -4), q(7, -9.4)]),
+    };
+  }
+  return {
+    head: smooth([q(-10.5, 6.5), q(-9, 1), q(-5, -4), q(-3, -8.5), q(4, -10), q(10, -4), q(9.5, 4), q(4, 8.4), q(1.5, 7.6), q(-2, 11.4), q(-4, 7.8), q(-7, 8.6)]),
+    hair: smooth([q(-3.5, -4.5), q(-4.5, -8.5), q(3, -11), q(11, -6), q(11.5, 3), q(7.5, 9), q(6, 3), q(2.5, 0), q(-0.5, -2)]),
+    ear: circle(q(-0.8, -0.8), 1.9),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +297,22 @@ export interface SceneOpts {
   props?: boolean;
 }
 
+/** Fibras: duas curvas finas acompanhando a barriga do músculo. */
+function fibers(d: string): string {
+  const v = [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((x) => +x[0]);
+  const a: Pt = [v[0], v[1]], c1: Pt = [v[2], v[3]], c2: Pt = [v[4], v[5]], b: Pt = [v[6], v[7]], c3: Pt = [v[8], v[9]], c4: Pt = [v[10], v[11]];
+  const mix = (p: Pt, q: Pt, t: number): Pt => plus(mul(p, 1 - t), mul(q, t));
+  const in0 = mix(a, b, 0.1), in1 = mix(a, b, 0.9);
+  return [0.3, 0.68].map((t) => `M${P(in0)}C${P(mix(c1, c4, t))} ${P(mix(c2, c3, t))} ${P(in1)}`).join('');
+}
+
+/** Relevo do corpo parado: os músculos que aparecem em cada vista, em cinza claro. */
+const RELIEF: Record<View, MuscleId[]> = {
+  side: ['peitoral', 'dorsal', 'deltLat', 'triceps', 'antebraco', 'quadriceps', 'panturrilha'],
+  front: ['peitoral', 'abdomen', 'deltLat', 'biceps', 'antebraco', 'quadriceps', 'panturrilha'],
+  back: ['dorsal', 'deltPost', 'triceps', 'antebraco', 'posterior', 'panturrilha'],
+};
+
 function viewOf(m: Movement): View {
   return !m.front ? 'side' : m.back ? 'back' : 'front';
 }
@@ -236,74 +326,164 @@ export function sceneAt(m: Movement, t: number, opts: SceneOpts): Shape[] {
   const out: Shape[] = [];
   const showProps = opts.props ?? true;
 
-  if (showProps) {
-    for (const r of fig.props.rects) out.push({ d: roundRect(r.x, r.y, r.w, r.h, 3), fill: PAL.bench });
-    for (const [a, b] of fig.props.slabs) out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.bench, sw: 9 });
-    for (const [a, b] of fig.props.lines) out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.prop, sw: 4, op: 0.55 });
-    for (const [a, b] of fig.props.cables) out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.prop, sw: 1.4, op: 0.6 });
-  }
+  if (showProps) apparatus(fig, out);
 
   const muscles = m.muscles ?? { p: [], s: [] };
   const all: [MuscleId, boolean][] = [...muscles.s.map((id) => [id, false] as [MuscleId, boolean]), ...muscles.p.map((id) => [id, true] as [MuscleId, boolean])];
   const paint = (paths: string[], primary: boolean, far: boolean) => {
     for (const d of paths) {
       if (primary) {
-        out.push({ d, stroke: PAL.glow, sw: 2 + 2.5 * c, op: (far ? 0.12 : 0.22) * (0.4 + 0.6 * c) });
-        out.push({ d, fill: PAL.primary, op: (far ? 0.5 : 1) * (0.72 + 0.28 * c) });
-      } else out.push({ d, fill: PAL.secondary, op: far ? 0.5 : 0.95 });
+        if (!far) out.push({ d, stroke: PAL.glow, sw: 2 + 2.5 * c, op: 0.1 + 0.16 * c });
+        out.push({ d, fill: PAL.primary, op: (far ? 0.45 : 1) * (0.78 + 0.22 * c) });
+        if (!far) out.push({ d: fibers(d), stroke: PAL.glow, sw: 0.7, op: 0.35 + 0.45 * c });
+      } else out.push({ d, fill: PAL.secondary, op: far ? 0.45 : 0.9 });
     }
   };
   const muscleLayer = (where: 'near' | 'far', segs: Seg[]) => {
-    for (const [id, primary] of all) {
-      const swell = primary ? 1 + 0.18 * c : 1;
-      paint(bellies(k, view, id, swell, segs)[where], primary, where === 'far');
-      // brilho no meio da barriga do músculo alvo, mais forte quando contrai
-      if (primary && where === 'near') {
-        for (const d of bellies(k, view, id, 0.38, segs).near) out.push({ d, fill: PAL.glow, op: 0.18 + 0.3 * c });
-      }
-    }
+    for (const [id, primary] of all) paint(bellies(k, view, id, primary ? 1 + 0.18 * c : 1, segs)[where], primary, where === 'far');
   };
+  const relief = (segs: Seg[]) => {
+    const d = RELIEF[view].flatMap((id) => bellies(k, view, id, 0.8, segs).near).join('');
+    if (d) out.push({ d, fill: PAL.bodyHi, op: 0.34 });
+  };
+  /** Contorno escuro por baixo e cor por cima: o membro inteiro vira uma forma só, sem emenda na junta. */
+  const solid = (paths: string[], fill: string) => {
+    out.push({ d: paths.join(''), stroke: PAL.edge, sw: 2.2 });
+    for (const d of paths) out.push({ d, fill });
+  };
+  const wear = (s: Side, dir: 1 | -1, far: boolean) => {
+    const sh = shoe(k, s);
+    out.push({ d: sh.body, fill: far ? PAL.shoeFar : PAL.shoe, stroke: PAL.edge, sw: 0.8 });
+    out.push({ d: sh.sole, stroke: far ? PAL.shortsFar : PAL.primary, sw: 1.5 });
+    out.push({ d: limb(k, s, 'thigh', dir, 0, 0.35), fill: far ? PAL.shortsFar : PAL.shorts, stroke: far ? PAL.shortsFar : PAL.shorts, sw: 1.6 });
+  };
+  const waist = outline(torsoFrame(k), k.front ? TORSO_FRONT : TORSO_SIDE, -0.2, 0.2);
+  const face = () => {
+    const h = headShapes(k, view === 'back');
+    solid([capsule(k.sh, plus(k.sh, mul(sub(k.head, k.sh), 0.8)), 5.4, 4.8), h.head], PAL.body);
+    out.push({ d: h.hair, fill: PAL.hair });
+    if (h.ear) out.push({ d: h.ear, fill: PAL.bodyHi });
+  };
+  const palm = !!m.palm;
 
   if (!k.front) {
-    for (const d of [...leg(k.far, false), ...arm(k.far)]) out.push({ d, fill: PAL.bodyFar });
+    solid(leg(k, k.far, 1), PAL.bodyFar);
+    wear(k.far, 1, true);
+    solid([...arm(k, k.far, 1), hand(k.far, palm)], PAL.bodyFar);
     muscleLayer('far', ['uarm', 'farm', 'thigh', 'shin']);
-    out.push({ d: capsule(k.sh, k.head, 4.2, 4.2), fill: PAL.body });
-    out.push({ d: circle(k.head, 9.5), fill: PAL.body });
-    for (const d of leg(k.near, false)) out.push({ d, fill: PAL.body });
-    out.push({ d: torsoPath(k), fill: PAL.body });
+    if (showProps) heldProps(fig, out, 'far');
+    face();
+    solid([torsoPath(k)], PAL.body);
+    relief(['torso']);
+    solid(leg(k, k.near, 1), PAL.body);
+    out.push({ d: waist, fill: PAL.shorts });
+    wear(k.near, 1, false);
+    relief(['shin']);
     muscleLayer('near', ['torso', 'thigh', 'shin']);
     if (showProps) heldProps(fig, out, 'behind');
-    for (const d of arm(k.near)) out.push({ d, fill: PAL.body, stroke: PAL.bench, sw: 0.8 });
+    solid([...arm(k, k.near, 1), hand(k.near, palm)], PAL.body);
+    relief(['uarm', 'farm']);
     muscleLayer('near', ['uarm', 'farm']);
   } else {
-    for (const d of [...leg(k.near, true), ...leg(k.far, true)]) out.push({ d, fill: PAL.body });
-    out.push({ d: capsule(k.sh, k.head, 4.5, 4.5), fill: PAL.body });
-    out.push({ d: torsoPath(k), fill: PAL.body });
-    out.push({ d: circle(k.head, 9.5), fill: PAL.body });
-    for (const d of [...arm(k.near), ...arm(k.far)]) out.push({ d, fill: PAL.body, stroke: PAL.bench, sw: 0.8 });
-    muscleLayer('near', ['torso', 'uarm', 'farm', 'thigh', 'shin']);
+    solid([...leg(k, k.near, 1), ...leg(k, k.far, -1)], PAL.body);
+    face();
+    solid([torsoPath(k)], PAL.body);
+    relief(['torso', 'shin']);
+    out.push({ d: waist, fill: PAL.shorts });
+    wear(k.near, 1, false);
+    wear(k.far, -1, false);
     if (showProps) heldProps(fig, out, 'behind');
+    // braço por trás do tronco quando a gente vê as costas e a mão está na frente do corpo
+    solid([...arm(k, k.near, 1), hand(k.near, false)], PAL.body);
+    solid([...arm(k, k.far, -1), hand(k.far, false)], PAL.body);
+    relief(['uarm', 'farm']);
+    muscleLayer('near', ['torso', 'uarm', 'farm', 'thigh', 'shin']);
   }
   if (showProps) heldProps(fig, out, 'front');
   return out;
 }
 
-function heldProps(fig: ReturnType<typeof figureAt>, out: Shape[], layer: 'behind' | 'front') {
+/** Aparelhos parados, atrás do corpo: estofados, pés, colunas e polias. */
+function apparatus(fig: ReturnType<typeof figureAt>, out: Shape[]) {
+  const G = VIEW.ground;
+  const foot = (x: number) => out.push({ d: `M${P([x - 8, G - 1.5])}L${P([x + 8, G - 1.5])}`, stroke: PAL.frame, sw: 3 });
+  for (const [a, b0] of fig.props.lines) {
+    // pé que encosta no chão ganha uma base
+    const down = b0[1] >= 172;
+    const b: Pt = down ? [b0[0], G - 1.5] : b0;
+    out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.frame, sw: 4 });
+    if (down && Math.abs(a[0] - b[0]) < 1) foot(b[0]);
+  }
+  for (const t of fig.props.towers) {
+    out.push({ d: roundRect(t.x - 4, t.top, 8, G - t.top, 2.5), fill: PAL.frame });
+    // pilha de pesos
+    out.push({ d: roundRect(t.x - 6, G - 44, 12, 42, 2), fill: PAL.propDark, stroke: PAL.frame, sw: 1 });
+    let slots = '';
+    for (let y = G - 38; y < G - 4; y += 6) slots += `M${P([t.x - 4.5, y])}L${P([t.x + 4.5, y])}`;
+    out.push({ d: slots, stroke: PAL.frame, sw: 1.2 });
+    out.push({ d: `M${P([t.x, t.wheel[1]])}L${P(t.wheel)}`, stroke: PAL.frame, sw: 4 });
+  }
+  for (const r of fig.props.rects) {
+    out.push({ d: roundRect(r.x, r.y, r.w, r.h, Math.min(3.5, r.w / 2, r.h / 2)), fill: PAL.bench });
+    if (r.w > r.h) out.push({ d: `M${P([r.x + 4, r.y + 1.6])}L${P([r.x + r.w - 4, r.y + 1.6])}`, stroke: PAL.benchHi, sw: 1.4 });
+  }
+  for (const [a, b] of fig.props.slabs) {
+    out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.bench, sw: 9 });
+    out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.benchHi, sw: 1.2, op: 0.7 });
+  }
+  for (const [a, b] of fig.props.cables) {
+    out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.prop, sw: 1.3 });
+    out.push({ d: circle(a, 4), fill: PAL.propDark, stroke: PAL.prop, sw: 1.6 });
+  }
+  for (const [a, b] of fig.props.levers) {
+    out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.frame, sw: 4 });
+    out.push({ d: circle(a, 3.4), fill: PAL.prop });
+  }
+}
+
+function hexagon(c: Pt, r: number): string {
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 3) * i + Math.PI / 6;
+    return `${i ? 'L' : 'M'}${P([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)])}`;
+  }).join('') + 'Z';
+}
+
+function heldProps(fig: ReturnType<typeof figureAt>, out: Shape[], layer: 'far' | 'behind' | 'front') {
+  if (layer === 'far') {
+    // o halter da outra mão
+    for (const c of fig.props.farDots) out.push({ d: hexagon(c, 6.6), fill: PAL.propDark, stroke: PAL.frame, sw: 1.6 });
+    return;
+  }
   if (layer === 'behind') {
-    for (const [a, b] of fig.props.plates) out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.prop, sw: 6 });
+    for (const [a, b] of fig.props.bars) {
+      out.push({ d: `M${P(a)}L${P(b)}`, stroke: PAL.edge, sw: 4.4 }, { d: `M${P(a)}L${P(b)}`, stroke: PAL.prop, sw: 2.8 });
+    }
+    for (const [a, b] of fig.props.plates) {
+      // duas anilhas de cada lado: a maior por dentro
+      const outward = a[0] < 100 ? -1 : 1;
+      out.push({ d: roundRect(a[0] - 2.5, a[1] - 5, 5, b[1] - a[1] + 10, 2), fill: PAL.prop, stroke: PAL.edge, sw: 1 });
+      out.push({ d: roundRect(a[0] + outward * 5.5 - 2, a[1], 4, b[1] - a[1], 1.6), fill: PAL.frame, stroke: PAL.edge, sw: 1 });
+    }
+    for (const c of fig.props.flat) {
+      out.push({ d: `M${P([c[0] - 9, c[1]])}L${P([c[0] + 9, c[1]])}`, stroke: PAL.prop, sw: 2.6 });
+      for (const x of [-9, 9]) out.push({ d: roundRect(c[0] + x - 3.2, c[1] - 6, 6.4, 12, 2), fill: PAL.prop, stroke: PAL.edge, sw: 1 });
+    }
     return;
   }
   for (const dt of fig.props.dots) {
     if (dt.kind === 'bar') {
-      // anilha vazada: dá para ver o músculo atrás dela
-      out.push({ d: circle(dt.c, 13), fill: PAL.propDark, op: 0.35 });
-      out.push({ d: circle(dt.c, 12), stroke: PAL.prop, sw: 2.4 });
-      out.push({ d: circle(dt.c, 8), stroke: PAL.prop, sw: 1, op: 0.5 });
-      out.push({ d: circle(dt.c, 2.6), fill: PAL.prop });
+      // anilha translúcida: dá para ver o músculo atrás dela
+      out.push({ d: circle(dt.c, 13), fill: PAL.propDark, op: 0.5 });
+      out.push({ d: circle(dt.c, 12.4), stroke: PAL.prop, sw: 2.6 });
+      out.push({ d: circle(dt.c, 7.6), stroke: PAL.frame, sw: 1.8 });
+      out.push({ d: circle(dt.c, 3), fill: PAL.prop, stroke: PAL.edge, sw: 1 });
     } else if (dt.kind === 'dumbbell') {
-      out.push({ d: circle(dt.c, 6.5), fill: PAL.propDark, stroke: PAL.prop, sw: 2 });
-      out.push({ d: circle(dt.c, 2), fill: PAL.prop });
-    } else out.push({ d: circle(dt.c, 5.5), fill: PAL.prop, op: 0.8 });
+      out.push({ d: hexagon(dt.c, 7.4), fill: PAL.propDark, stroke: PAL.prop, sw: 2 });
+      out.push({ d: circle(dt.c, 2.2), fill: PAL.prop });
+    } else if (dt.kind === 'wheel') {
+      out.push({ d: circle(dt.c, 7), fill: PAL.propDark, stroke: PAL.prop, sw: 2.4 });
+      out.push({ d: circle(dt.c, 2.2), fill: PAL.prop });
+    } else out.push({ d: circle(dt.c, 5), fill: PAL.benchHi, stroke: PAL.prop, sw: 1.4 });
   }
 }
 
@@ -341,9 +521,11 @@ export function fitBox(m: Movement, ratio: number, pad = 12): [number, number, n
     for (const s of [k.near, k.far]) for (const p of Object.values(s)) take(p as Pt, 9);
     for (const d of fig.props.dots) take(d.c, d.kind === 'bar' ? 13 : 7);
     for (const r of fig.props.rects) { take([r.x, r.y]); take([r.x + r.w, r.y + r.h]); }
-    for (const [a, b] of fig.props.slabs) { take(a, 5); take(b, 5); }
+    for (const [a, b] of [...fig.props.slabs, ...fig.props.bars]) { take(a, 5); take(b, 5); }
+    for (const [a] of fig.props.levers) take(a, 5);
+    for (const w of fig.props.towers) { take([w.x, w.top], 6); take(w.wheel, 4); }
   }
-  y1 = Math.max(y1, 174);
+  y1 = Math.max(y1, 178);
   x0 -= pad; x1 += pad; y0 -= pad; y1 += 4;
   let w = x1 - x0, h = y1 - y0;
   if (w / h < ratio) { const nw = h * ratio; x0 -= (nw - w) / 2; w = nw; }
