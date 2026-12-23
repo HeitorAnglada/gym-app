@@ -204,7 +204,9 @@ function bellies(k: Skeleton, view: View, id: MuscleId, swell: number, segs: Seg
       const torsoFront = seg === 'torso' && k.front;
       const a = torsoFront ? plus(at(fr, s0, 0), [dir * l0, 0]) : at(fr, s0, l0);
       const b = torsoFront ? plus(at(fr, s1, 0), [dir * l1, 0]) : at(fr, s1, l1);
-      const n = torsoFront ? fr.u : fr.n;
+      // músculo em pé no meio do tronco (trapézio): estufa para o lado de fora, um de cada lado
+      const upright = Math.abs(l1 - l0) < 0.5;
+      const n: Pt = torsoFront ? (upright ? [dir, 0] : fr.u) : fr.n;
       out[where].push(lens(a, b, n, o * swell, i * swell));
     }
   }
