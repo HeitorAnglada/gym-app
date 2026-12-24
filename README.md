@@ -44,6 +44,11 @@ npx eas-cli@latest build --platform android --profile production   # AAB para a 
 | `src/domain/` | Regras puras e testadas: progressão dupla, estagnação, próxima ficha, descanso, séries do treino, edição de fichas, datas. |
 | `src/db/` | Esquema SQLite com migrações, consultas, backup e as ações da tela de treino (`treino.ts`). |
 | `src/data/` | Catálogo de exercícios e a ficha do Heitor. |
+| `assets/exercicios/` | Vídeo de cada exercício (`<key>.mp4`, 720×496, sem som, menos de 300 KB), listados em `src/data/videos.ts`. Sem vídeo, aparece o boneco desenhado. |
 | `src/ui/` | Cores, fontes, ícones e componentes. |
 
 Os dados ficam só no aparelho. Toda tabela tem id UUID, `updated_at` e `deleted_at`, para a sincronização com login entrar depois sem migrar dados.
+
+## Créditos
+
+Boneco dos vídeos: "Generalized Human Body", de [tashtego](https://sketchfab.com/3d-models/generalized-human-body-ff827a4f988d4ebbb7435e579e72848e), licença CC BY-NC 4.0 (**uso não comercial**), modificado (sem cores, novo esqueleto e animação).
