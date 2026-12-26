@@ -43,7 +43,7 @@
     "test": "node --import ./scripts/test-hooks.mjs --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "backup:heitor": "node scripts/backup-from-plan.ts"
+    "backup:ficha": "node scripts/backup-from-plan.ts"
   },
   "private": true
 }

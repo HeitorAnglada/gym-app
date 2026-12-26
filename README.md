@@ -34,7 +34,7 @@ npx eas-cli@latest build --platform android --profile production   # AAB para a 
 
 ## Sua ficha pronta
 
-`npm run backup:heitor -- kargo-backup-heitor.json` gera um backup com o catálogo e a pasta "Hipertrofia ABC" (A1 → B → A2, com as cargas atuais). No app: engrenagem › Importar backup.
+`npm run backup:ficha -- kargo-backup.json` gera um backup com o catálogo e a pasta "Hipertrofia ABC" (A1 → B → A2, com as cargas atuais). No app: engrenagem › Importar backup.
 
 ## Estrutura
 
@@ -43,7 +43,7 @@ npx eas-cli@latest build --platform android --profile production   # AAB para a 
 | `src/app/` | Telas (Expo Router). `(tabs)/` são as 4 abas. |
 | `src/domain/` | Regras puras e testadas: progressão dupla, estagnação, próxima ficha, descanso, séries do treino, edição de fichas, datas. |
 | `src/db/` | Esquema SQLite com migrações, consultas, backup e as ações da tela de treino (`treino.ts`). |
-| `src/data/` | Catálogo de exercícios e a ficha do Heitor. |
+| `src/data/` | Catálogo de exercícios e a ficha inicial. |
 | `assets/exercicios/` | Vídeo de cada exercício (`<key>.mp4`, 720×496, sem som, menos de 300 KB), listados em `src/data/videos.ts`. Sem vídeo, aparece o boneco desenhado. |
 | `src/ui/` | Cores, fontes, ícones e componentes. |
 

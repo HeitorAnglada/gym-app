@@ -2,7 +2,7 @@
  * Gera um arquivo de backup do kargo com o catálogo e a ficha do Heitor,
  * pronto para "Ajustes › Importar backup" no primeiro dia.
  *
- *   npm run backup:heitor -- caminho/do/arquivo.json
+ *   npm run backup:ficha -- caminho/do/arquivo.json
  */
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
