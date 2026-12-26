@@ -122,7 +122,10 @@ export default function Ajustes() {
                 <Row
                   title="Acesso ao Spotify"
                   detail={music.access ? 'conectado' : 'conectar'}
-                  onPress={() => (music.access ? spotify?.openAccessSettings().catch(() => {}) : setConnecting(true))}
+                  onPress={() => {
+                    setConnecting(!music.access);
+                    if (music.access) spotify?.openAccessSettings().catch(() => {});
+                  }}
                 />
               </>
             ) : (
@@ -153,7 +156,7 @@ export default function Ajustes() {
           <Muted>por kairos</Muted>
         </View>
       </ScrollView>
-      <SpotifyAccessSheet visible={connecting} onClose={() => setConnecting(false)} />
+      <SpotifyAccessSheet visible={connecting && !music?.access} onClose={() => setConnecting(false)} />
     </SafeAreaView>
   );
 }

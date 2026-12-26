@@ -69,14 +69,17 @@ export function MusicBar({ enabled, onHide }: { enabled: boolean; onHide: () => 
   );
 }
 
-/** Explica e abre a liberação que o Android exige para controlar a música de outro app. */
+/**
+ * Explica e abre a liberação que o Android exige para controlar a música de outro app.
+ * Fica aberta enquanto a pessoa vai às configurações, porque ela pode voltar para a ajuda.
+ */
 export function SpotifyAccessSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
     <Sheet visible={visible} onClose={onClose} title="Conectar o Spotify">
       <Muted>
         O Android só deixa controlar a música de outro app com o “acesso a notificações”. O kargo usa isso só para ver e controlar o que toca no Spotify, e não lê suas notificações.
       </Muted>
-      <BigButton title="Liberar acesso" onPress={() => { onClose(); spotify?.openAccessSettings().catch(() => {}); }} />
+      <BigButton title="Liberar acesso" onPress={() => spotify?.openAccessSettings().catch(() => {})} />
       <View style={st.help}>
         <Text style={st.title}>Apareceu “configuração restrita”?</Text>
         <Muted style={{ fontSize: 12 }}>
