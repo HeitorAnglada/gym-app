@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { listSubstitutes, setExerciseStep } from '../db/editing.ts';
-import { getSettings, type Settings } from '../db/settings.ts';
+import { getSettings, setSetting, type Settings } from '../db/settings.ts';
 import {
   addSet, changeRest, currentExercise, endSet, goToExercise, moveOn, nextValues, nudgeRunningRest, removeSet, setNext, startSet, targetOf, toggleSkip,
 } from '../db/treino.ts';
@@ -23,6 +23,7 @@ import { afterSet, describeSets, plannedSets, upcoming } from '../domain/session
 import { askPermission, buzz, cancelRestEnd, clearOngoing, restEndNow, scheduleRestEnd, setupAlerts, showOngoing } from '../ui/alerts.ts';
 import { BigButton, Chips, Field, Input, Label, LinkText, Muted, Option, Sheet, SheetActions, Stepper, s } from '../ui/components.tsx';
 import { MovementAnimation } from '../ui/MovementAnimation.tsx';
+import { MusicBar } from '../ui/MusicBar.tsx';
 import { colors, fonts, radius } from '../ui/theme.ts';
 import { Text } from '../ui/text.tsx';
 import { showDialog } from '../ui/dialog.tsx';
@@ -332,6 +333,13 @@ export default function Treino() {
     return act(() => deleteSet(db, set.id));
   };
 
+  /** Some com o convite do Spotify; volta por Ajustes. */
+  const hideMusic = () => {
+    setSettings((st0) => st0 && { ...st0, spotify: false });
+    setSetting(db, 'spotify', false).catch(() => {});
+    showDialog('Barra escondida', 'Para conectar o Spotify depois, vá em Ajustes › música.');
+  };
+
   // ---------- tela ----------
 
   const isRest = workout.phase === 'descanso';
@@ -521,6 +529,8 @@ export default function Treino() {
             </>
           )}
         </ScrollView>
+
+        <MusicBar enabled={!!settings?.spotify} onHide={hideMusic} />
 
         {current ? (
           workout.phase === 'serie' ? (
