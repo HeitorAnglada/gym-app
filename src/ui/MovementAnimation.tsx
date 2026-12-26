@@ -1,14 +1,14 @@
 import { useEventListener } from 'expo';
 import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { CATALOG } from '../data/catalog.ts';
 import { EXERCISE_VIDEO } from '../data/videos.ts';
 import { bodyMap, fitBox, sceneAt, type Shape } from '../domain/corpo.ts';
-import { movementFor, MUSCLE_NAME, poseT, tempo, tempoPhase, VIEW, variantFor, type Movement } from '../domain/movimento.ts';
+import { movementFor, MUSCLE_NAME, poseT, tempo, tempoPhase, videoPhase, VIEW, variantFor, type Movement } from '../domain/movimento.ts';
 import { colors, fonts } from './theme.ts';
 import { Text } from './text.tsx';
 
@@ -17,6 +17,8 @@ const CATALOG_NAME = new Map(CATALOG.map((c) => [c.key, c.name]));
 
 /** Largura/altura do quadro da animação. */
 const RATIO = 1.45;
+/** Ponto do vídeo com o músculo contraído, para quando a animação fica parada. */
+const VIDEO_PEAK = 0.32;
 /** Quadro dos bonequinhos de frente e costas. */
 const MAP_BOX = '58 24 84 152';
 
@@ -34,25 +36,21 @@ export function MovementAnimation({ name, muscle, builtinKey, compact }: { name:
   const movement = useMemo(() => (key ? variantFor(key, original) : null), [key, original]);
   if (!movement) return null;
   const video = builtinKey ? EXERCISE_VIDEO[builtinKey] : undefined;
-  if (video != null) return <VideoLoop key={video} source={video} movement={movement} compact={!!compact} />;
+  if (video != null) return <VideoLoop key={video} source={video} hold={key === 'prancha'} movement={movement} compact={!!compact} />;
   return <MovementLoop movement={movement} compact={!!compact} />;
 }
+
+/** Só redesenha o que mudou de um quadro para o outro: banco, coluna e pés parados não custam nada. */
+const ShapePath = memo(function ShapePath({ d, fill = 'none', stroke, sw, op }: Shape) {
+  return (
+    <Path d={d} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" opacity={op} />
+  );
+});
 
 function Shapes({ shapes }: { shapes: Shape[] }) {
   return (
     <>
-      {shapes.map((s, i) => (
-        <Path
-          key={i}
-          d={s.d}
-          fill={s.fill ?? 'none'}
-          stroke={s.stroke}
-          strokeWidth={s.sw}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity={s.op}
-        />
-      ))}
+      {shapes.map((s, i) => <ShapePath key={i} {...s} />)}
     </>
   );
 }
@@ -77,12 +75,12 @@ function useMotion() {
 }
 
 /**
- * Vídeo de uma repetição, em loop e sem som. Uma volta do vídeo segue o mesmo ritmo de tempo(),
- * então a legenda (contrai / segura / volta devagar) sai da posição do vídeo.
+ * Vídeo de uma repetição, em loop e sem som. A legenda (contrai / segura / volta devagar)
+ * sai da posição do vídeo; em exercício parado (prancha) é sempre "segura".
  */
-function VideoLoop({ source, movement, compact }: { source: number; movement: Movement; compact: boolean }) {
+function VideoLoop({ source, hold, movement, compact }: { source: number; hold: boolean; movement: Movement; compact: boolean }) {
   const { focused, reduceMotion } = useMotion();
-  const [phase, setPhase] = useState(tempoPhase(0, 1));
+  const [phase, setPhase] = useState(videoPhase(0));
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = true;
@@ -93,21 +91,21 @@ function VideoLoop({ source, movement, compact }: { source: number; movement: Mo
   });
 
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
-    if (player.duration > 0) setPhase(tempoPhase(currentTime, player.duration));
+    if (player.duration > 0) setPhase(videoPhase(currentTime / player.duration));
   });
   useEventListener(player, 'sourceLoad', ({ duration }) => {
     // com "reduzir movimento" ligado, fica parado com o músculo contraído
-    if (reduceMotion) player.seekBy(duration * 0.38 - player.currentTime);
+    if (reduceMotion) player.seekBy(duration * VIDEO_PEAK - player.currentTime);
   });
 
   useEffect(() => {
     if (focused && !reduceMotion) player.play();
     else player.pause();
-    if (reduceMotion && player.duration > 0) player.seekBy(player.duration * 0.38 - player.currentTime);
+    if (reduceMotion && player.duration > 0) player.seekBy(player.duration * VIDEO_PEAK - player.currentTime);
   }, [player, focused, reduceMotion]);
 
   return (
-    <MovementCard movement={movement} compact={compact} phase={reduceMotion ? null : phase} bleed>
+    <MovementCard movement={movement} compact={compact} phase={reduceMotion ? null : hold ? 'segura' : phase} bleed>
       {/* textureView: respeita o canto arredondado e a rolagem da tela no Android */}
       <VideoView player={player} style={st.video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
     </MovementCard>
