@@ -10,10 +10,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { exportBackup, importBackup } from '../db/index.ts';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../db/settings.ts';
 import { dayMonth } from '../domain/dates.ts';
+import { playerNames } from '../domain/musica.ts';
 import { allowExactAlarm, clearOngoing, exactAlarmAllowed } from '../ui/alerts.ts';
 import { BigButton, Card, Chips, Label, LinkText, Muted, ScreenTitle, Toggle, s } from '../ui/components.tsx';
-import { SpotifyAccessSheet } from '../ui/MusicBar.tsx';
-import { spotify, useSpotify } from '../ui/spotify.ts';
+import { MusicAccessSheet } from '../ui/MusicBar.tsx';
+import { music, useMusic } from '../ui/musica.ts';
 import { colors, fonts } from '../ui/theme.ts';
 import { FONT_SCALES, Text, setFontScale } from '../ui/text.tsx';
 
@@ -23,7 +24,7 @@ export default function Ajustes() {
   const [message, setMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [exactAlarm, setExactAlarm] = useState(true);
-  const music = useSpotify();
+  const player = useMusic();
   const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
@@ -113,23 +114,23 @@ export default function Ajustes() {
           onPress={() => change('autoFinishHours', HOURS[(HOURS.indexOf(settings.autoFinishHours) + 1) % HOURS.length])}
         />
 
-        {music && (
+        {player && (
           <>
             <Label>música</Label>
-            {music.installed ? (
+            {player.installed.length ? (
               <>
-                <Toggle label="Controles do Spotify no treino" value={settings.spotify} onChange={(v) => change('spotify', v)} />
+                <Toggle label="Controles de música no treino" value={settings.spotify} onChange={(v) => change('spotify', v)} />
                 <Row
-                  title="Acesso ao Spotify"
-                  detail={music.access ? 'conectado' : 'conectar'}
+                  title="Acesso à música"
+                  detail={player.access ? `${playerNames(player.installed)} · conectado` : 'conectar'}
                   onPress={() => {
-                    setConnecting(!music.access);
-                    if (music.access) spotify?.openAccessSettings().catch(() => {});
+                    setConnecting(!player.access);
+                    if (player.access) music?.openAccessSettings().catch(() => {});
                   }}
                 />
               </>
             ) : (
-              <Muted>Instale o Spotify neste celular para controlar a música pelo treino.</Muted>
+              <Muted>Instale o Spotify ou o YouTube Music neste celular para controlar a música pelo treino.</Muted>
             )}
           </>
         )}
@@ -156,7 +157,7 @@ export default function Ajustes() {
           <Muted>por kairos</Muted>
         </View>
       </ScrollView>
-      <SpotifyAccessSheet visible={connecting && !music?.access} onClose={() => setConnecting(false)} />
+      <MusicAccessSheet visible={connecting && !player?.access} onClose={() => setConnecting(false)} />
     </SafeAreaView>
   );
 }

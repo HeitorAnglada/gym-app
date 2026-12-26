@@ -335,11 +335,11 @@ export default function Treino() {
     return act(() => deleteSet(db, set.id));
   };
 
-  /** Some com o convite do Spotify; volta por Ajustes. */
+  /** Some com o convite da barra de música; volta por Ajustes. */
   const hideMusic = () => {
     setSettings((st0) => st0 && { ...st0, spotify: false });
     setSetting(db, 'spotify', false).catch(() => {});
-    showDialog('Barra escondida', 'Para conectar o Spotify depois, vá em Ajustes › música.');
+    showDialog('Barra escondida', 'Para conectar a música depois, vá em Ajustes › música.');
   };
 
   // ---------- tela ----------

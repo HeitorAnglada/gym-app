@@ -11,7 +11,7 @@ export interface Settings {
   lastExportAt: string | null;
   /** Escala da fonte do app inteiro (0.9, 1, 1.15 ou 1.3). */
   fontScale: number;
-  /** Barra do Spotify na tela de treino. */
+  /** Barra de música na tela de treino (nasceu só com o Spotify; o nome ficou por quem já salvou). */
   spotify: boolean;
 }
 
