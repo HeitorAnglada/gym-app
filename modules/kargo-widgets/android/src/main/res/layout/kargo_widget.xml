@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O conteúdo é desenhado em WidgetDrawing.kt, com a fonte do kargo; aqui fica só o fundo. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/kargo_widget_fundo"
+  android:clipToOutline="true">
+  <ImageView
+    android:id="@+id/kargo_widget_imagem"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter" />
+</FrameLayout>

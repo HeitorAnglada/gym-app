@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- TIME_SET e TIMEZONE_CHANGED: o "hoje" muda se a pessoa mexe no relógio ou viaja. -->
+    <receiver
+      android:name=".SemanaWidget"
+      android:exported="false"
+      android:label="@string/kargo_widget_semana">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/kargo_widget_semana" />
+    </receiver>
+    <receiver
+      android:name=".MesWidget"
+      android:exported="false"
+      android:label="@string/kargo_widget_mes">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/kargo_widget_mes" />
+    </receiver>
+  </application>
+</manifest>

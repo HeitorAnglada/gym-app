@@ -15,6 +15,7 @@ import { getSettings } from '../db/settings.ts';
 import { DialogHost } from '../ui/dialog.tsx';
 import { setFontScale } from '../ui/text.tsx';
 import { colors } from '../ui/theme.ts';
+import { useWidgetSync } from '../ui/widgets.ts';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase} useSuspense>
         <FontScaleFromSettings />
+        <WidgetSync />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
         <DialogHost />
@@ -52,5 +54,11 @@ function FontScaleFromSettings() {
   useEffect(() => {
     getSettings(db).then((st) => setFontScale(st.fontScale)).catch(() => {});
   }, [db]);
+  return null;
+}
+
+/** Os widgets da tela inicial acompanham o histórico. */
+function WidgetSync() {
+  useWidgetSync();
   return null;
 }
