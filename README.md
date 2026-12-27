@@ -9,7 +9,7 @@ App Android de treino de academia: mostra a ficha do dia, anota as cargas e cont
 
 ## Estado
 
-A v1 tem: tela de treino (série/descanso, timer que conta pra cima com aviso no alvo, cargas com −/+, troca por substituto, extras, ordem livre, só prioridades), resumo do fim do treino, histórico com calendário e detalhe editável por 7 dias, página de cada exercício (gráfico, recordes, descanso médio), montagem de pastas e fichas pelo app, catálogo de 108 exercícios, controles do Spotify e do YouTube Music na tela de treino, treino pela tela de bloqueio (iniciar série e descanso sem abrir o app) e backup em JSON.
+A v1 tem: tela de treino (série/descanso, timer que conta pra cima com aviso no alvo, cargas com −/+, troca por substituto, extras, ordem livre, só prioridades), resumo do fim do treino, histórico com calendário e detalhe editável por 7 dias, página de cada exercício (gráfico, recordes, descanso médio), montagem de pastas e fichas pelo app, catálogo de 108 exercícios, controles do Spotify e do YouTube Music na tela de treino, treino pela tela de bloqueio (iniciar série e descanso sem abrir o app), widgets da semana e do mês com os dias treinados e backup em JSON.
 
 ## Rodar
 
@@ -42,6 +42,16 @@ Em Fichas › abra uma ficha › botão de compartilhar: mostra um QR code e man
 
 O link abre a página `docs/index.html`, que passa a ficha para o app. Ela precisa do GitHub Pages ligado: Settings → Pages → branch `main`, pasta `/docs`.
 
+## Grupos
+
+A aba Grupos mostra o progresso dos amigos: placar da semana por treinos feitos, atividade e recordes. Só entra quem recebe o convite (link ou QR code, até 20 pessoas), e o login com Google só existe para isso: o treino continua sem conta e sem internet. As cargas começam escondidas.
+
+- Usa o Firebase (projeto `kargo-ec2a1`, plano grátis): Authentication com Google e Firestore. O celular manda só o resumo da semana e do mês, o último recorde e os treinos dos últimos 30 dias (letra, duração, recordes).
+- As permissões estão em `firestore.rules`. Mudou o arquivo, cole o conteúdo em Firebase › Firestore › Rules › Publish.
+- `npm run test:regras` testa as regras e o fluxo entre várias pessoas no emulador do Firestore (precisa de Java 21).
+- O login só aceita APK assinado com a chave cadastrada no projeto do Firebase (SHA-1).
+- O link do convite abre `docs/grupo/index.html` no GitHub Pages.
+
 ## Estrutura
 
 | Pasta | O que tem |
@@ -54,6 +64,7 @@ O link abre a página `docs/index.html`, que passa a ficha para o app. Ela preci
 | `src/ui/` | Cores, fontes, ícones e componentes. |
 | `modules/kargo-treino/` | Módulo Android (Kotlin) da notificação do treino: relógio, barra e botões na tela de bloqueio. Os botões rodam a tarefa JS registrada em `index.ts`. |
 | `modules/kargo-spotify/` | Módulo Android (Kotlin) que lê e controla a música do Spotify e do YouTube Music pela sessão de mídia do sistema. Precisa do acesso a notificações, não usa login nem a API deles, e não funciona no Expo Go. |
+| `modules/kargo-widgets/` | Módulo Android (Kotlin) dos widgets da semana e do mês na tela inicial. Mostra os dias que o app manda (`src/db/widgets.ts`); não abre o banco. |
 
 Os dados ficam só no aparelho. Toda tabela tem id UUID, `updated_at` e `deleted_at`, para a sincronização com login entrar depois sem migrar dados.
 

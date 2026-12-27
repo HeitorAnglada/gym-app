@@ -9,12 +9,15 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { DATABASE_NAME, initDatabase } from '../db/index.ts';
 import { getSettings } from '../db/settings.ts';
+import { syncInBackground } from '../nuvem/agora.ts';
 import { DialogHost } from '../ui/dialog.tsx';
 import { setFontScale } from '../ui/text.tsx';
 import { colors } from '../ui/theme.ts';
+import { useWidgetSync } from '../ui/widgets.ts';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +41,8 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase} useSuspense>
         <FontScaleFromSettings />
+        <WidgetSync />
+        <GroupsSync />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
         <DialogHost />
@@ -51,6 +56,23 @@ function FontScaleFromSettings() {
   const db = useSQLiteContext();
   useEffect(() => {
     getSettings(db).then((st) => setFontScale(st.fontScale)).catch(() => {});
+  }, [db]);
+  return null;
+}
+
+/** Os widgets da tela inicial acompanham o histórico. */
+function WidgetSync() {
+  useWidgetSync();
+  return null;
+}
+
+/** Manda para os grupos o que mudou, ao abrir o app e ao voltar para ele. */
+function GroupsSync() {
+  const db = useSQLiteContext();
+  useEffect(() => {
+    syncInBackground(db);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && syncInBackground(db));
+    return () => sub.remove();
   }, [db]);
   return null;
 }

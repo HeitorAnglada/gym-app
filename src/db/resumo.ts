@@ -13,6 +13,14 @@ export interface ResumoData {
   weekGoal: number;
 }
 
+/** Quantos treinos tem a ficha em uso. */
+export async function loadWeekGoal(db: SQLiteDatabase): Promise<number> {
+  const goal = await db.getFirstAsync<{ n: number }>(`
+    SELECT COUNT(*) AS n FROM routine r JOIN program p ON p.id = r.program_id
+    WHERE p.is_active = 1 AND p.${alive} AND r.${alive}`);
+  return goal?.n || DEFAULT_WEEK_GOAL;
+}
+
 export async function loadResumo(db: SQLiteDatabase): Promise<ResumoData> {
   const ws = await db.getAllAsync<{ id: string; code: string | null; started_at: string; ended_at: string | null }>(`
     SELECT w.id, r.code, w.started_at, w.ended_at
@@ -35,10 +43,6 @@ export async function loadResumo(db: SQLiteDatabase): Promise<ResumoData> {
     WHERE sl.${alive} AND we.${alive} AND w.status = 'finalizado' AND w.${alive}
     ORDER BY w.started_at, we.sort, sl.idx`);
 
-  const goal = await db.getFirstAsync<{ n: number }>(`
-    SELECT COUNT(*) AS n FROM routine r JOIN program p ON p.id = r.program_id
-    WHERE p.is_active = 1 AND p.${alive} AND r.${alive}`);
-
   const planned = new Map<string, { planned: number; done: number }>();
   for (const we of wes) {
     const p = planned.get(we.workout_id) ?? { planned: 0, done: 0 };
@@ -52,6 +56,6 @@ export async function loadResumo(db: SQLiteDatabase): Promise<ResumoData> {
   return {
     workouts: ws.map((w) => ({ ...w, planned: planned.get(w.id)?.planned ?? 0, done: planned.get(w.id)?.done ?? 0 })),
     sets,
-    weekGoal: goal?.n || DEFAULT_WEEK_GOAL,
+    weekGoal: await loadWeekGoal(db),
   };
 }

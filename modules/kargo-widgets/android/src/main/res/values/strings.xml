@@ -1,0 +1,6 @@
+<resources>
+  <string name="kargo_widget_semana">kargo · semana</string>
+  <string name="kargo_widget_mes">kargo · mês</string>
+  <string name="kargo_widget_semana_desc">Os dias em que você treinou nesta semana</string>
+  <string name="kargo_widget_mes_desc">O calendário do mês com os dias em que você treinou</string>
+</resources>

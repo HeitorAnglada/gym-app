@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { loadWorkout, setWorkoutNote, type WorkoutData } from '../../db/workout.ts';
 import { dayMonth, WEEKDAY_LONG } from '../../domain/dates.ts';
+import { syncInBackground } from '../../nuvem/agora.ts';
 import { BigButton, Input, Label, s } from '../../ui/components.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { SummaryList, SummaryNumbers, useProgressMarks } from '../../ui/WorkoutSummary.tsx';
@@ -24,6 +25,7 @@ export default function Fim() {
       setData(d);
       setNote(d?.workout.note ?? '');
     });
+    syncInBackground(db);
   }, [db, id]);
 
   if (!data) return <SafeAreaView style={s.screen} />;
