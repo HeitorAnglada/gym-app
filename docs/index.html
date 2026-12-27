@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B0B0B">
+<title>Ficha de treino no kargo</title>
+<meta name="description" content="Abra esta ficha no kargo, o app de treino para Android.">
+<meta property="og:title" content="Ficha de treino no kargo">
+<meta property="og:description" content="Toque para abrir no app.">
+<meta property="og:image" content="https://heitoranglada.github.io/gym-app/icone.png">
+<link rel="icon" href="icone.png">
+<!--
+  Página dos links de ficha (src/domain/compartilhar.ts). A ficha vem depois do "#", que o
+  navegador não manda para o servidor: aqui ela só é repassada para o app.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: #0B0B0B; color: #EDEDED; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 380px; display: grid; gap: 14px; }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { margin: 6px 0 0; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -.03em; }
+  h1 span { color: #9B55CC; }
+  p { margin: 0; color: #B5B5B5; }
+  a { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 18px; padding: 0 16px; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 2px solid #D29BF5; outline-offset: 3px; }
+  .main { min-height: 64px; margin-top: 10px; background: #5B2A86; color: #fff; font-size: 19px; }
+  .second { background: #1E1E1E; color: #D29BF5; }
+  small { color: #8A8A8A; font-size: 13px; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icone.png" alt="">
+  <h1 id="title">te mandaram uma ficha<span>.</span></h1>
+  <p id="text">Abra no kargo para ver os treinos e adicionar às suas fichas.</p>
+  <a class="main" id="open" href="#" hidden>Abrir no kargo</a>
+  <a class="second" href="https://github.com/HeitorAnglada/gym-app/releases/latest">Baixar o kargo (Android)</a>
+  <small id="hint">Ainda não tem o app? Instale e toque de novo no link da mensagem.</small>
+</main>
+<script>
+  var code = location.hash.slice(1);
+  if (/^[A-Z2-7]{16,}$/.test(code)) {
+    var open = document.getElementById('open');
+    // intent: abre o app no Chrome e no navegador da Samsung; o Firefox entende o kargo:// direto
+    open.href = /Firefox/.test(navigator.userAgent)
+      ? 'kargo://importar?f=' + code
+      : 'intent://importar?f=' + code + '#Intent;scheme=kargo;package=com.kairos.kargo;end';
+    open.hidden = false;
+  } else {
+    document.getElementById('title').firstChild.data = 'kargo';
+    document.getElementById('text').textContent = 'A carga certa, na hora certa. O resto é treino.';
+    document.getElementById('hint').textContent = location.hash ? 'O link da ficha chegou incompleto. Peça para mandarem de novo.' : '';
+  }
+  addEventListener('hashchange', function () { location.reload(); });
+</script>
+</body>
+</html>

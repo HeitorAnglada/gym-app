@@ -1,7 +1,7 @@
 import type { ColorValue } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-type Name = 'treinar' | 'historico' | 'fichas' | 'exercicios' | 'ajustes' | 'editar' | 'apagar' | 'musica' | 'anterior' | 'tocar' | 'pausar' | 'proxima';
+type Name = 'treinar' | 'historico' | 'fichas' | 'exercicios' | 'ajustes' | 'editar' | 'apagar' | 'compartilhar' | 'musica' | 'anterior' | 'tocar' | 'pausar' | 'proxima';
 
 const PATHS: Record<Name, string[]> = {
   treinar: ['M5 9v6M8 7v10M16 7v10M19 9v6M8 12h8'],
@@ -10,6 +10,7 @@ const PATHS: Record<Name, string[]> = {
   exercicios: ['M4 19l5-6 4 3 7-9', 'M15 7h5v5'],
   editar: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
   apagar: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v6M14 11v6'],
+  compartilhar: ['M12 15V3.5', 'M8 7l4-4 4 4', 'M5 12v8h14v-8'],
   musica: ['M9 18V6l10-2v12', 'M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z', 'M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'],
   anterior: ['M18 6v12l-9-6z', 'M6 6v12'],
   tocar: ['M8 5v14l11-7z'],

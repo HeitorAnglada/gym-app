@@ -32,6 +32,14 @@
       "expo-sharing",
       "expo-font",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "O kargo usa a câmera só para ler o QR code de uma ficha.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
