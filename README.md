@@ -36,6 +36,12 @@ npx eas-cli@latest build --platform android --profile production   # AAB para a 
 
 `npm run backup:heitor -- kargo-backup-heitor.json` gera um backup com o catálogo e a pasta "Hipertrofia ABC" (A1 → B → A2, com as cargas atuais). No app: engrenagem › Importar backup.
 
+## Compartilhar ficha
+
+Em Fichas › abra uma ficha › botão de compartilhar: mostra um QR code e manda um link. A ficha inteira vai dentro do link (`src/domain/compartilhar.ts`), sem servidor e sem as cargas. Quem recebe toca no link, lê o QR code ou cola a mensagem em + ficha › Importar de alguém.
+
+O link abre a página `docs/index.html`, que passa a ficha para o app. Ela precisa do GitHub Pages ligado: Settings → Pages → branch `main`, pasta `/docs`.
+
 ## Estrutura
 
 | Pasta | O que tem |

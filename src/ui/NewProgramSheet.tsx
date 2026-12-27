@@ -68,6 +68,7 @@ export function NewProgramSheet({ visible, onClose }: { visible: boolean; onClos
             onPress={() => { setCopyFrom(p.id); setPicking(false); if (!name.trim()) setName(copyName(p.name, programs.map((x) => x.name))); }}
           />
         ))}
+      <Option title="Importar de alguém" detail="por QR code ou link" onPress={() => { onClose(); router.push('/importar'); }} />
       <SheetActions confirm="Criar" onCancel={onClose} onConfirm={create} disabled={!name.trim() || busy || (picking && !copyFrom)} />
     </Sheet>
   );

@@ -10,11 +10,12 @@ import { WEEKDAY_SHORT } from '../../domain/dates.ts';
 import { moveItem } from '../../domain/editing.ts';
 import { BigButton, Card, EmptyState, Fab, Field, Input, LinkText, Muted, Option, Sheet, SheetActions, s } from '../../ui/components.tsx';
 import { Icon } from '../../ui/icons.tsx';
+import { ShareProgramSheet } from '../../ui/ShareProgramSheet.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { Text } from '../../ui/text.tsx';
 import { showDialog } from '../../ui/dialog.tsx';
 
-type SheetName = null | 'usar' | 'menu' | 'renomear' | { routine: RoutineRow };
+type SheetName = null | 'usar' | 'compartilhar' | 'menu' | 'renomear' | { routine: RoutineRow };
 
 export default function Pasta() {
   const db = useSQLiteContext();
@@ -74,6 +75,7 @@ export default function Pasta() {
     ]);
   };
 
+  const canShare = routines.some((r) => r.slots > 0);
   const routineSheet = typeof sheet === 'object' && sheet ? sheet.routine : null;
 
   return (
@@ -81,9 +83,16 @@ export default function Pasta() {
       <ScrollView contentContainerStyle={[s.pad, { flexGrow: 1, paddingBottom: 90 }]}>
         <View style={st.top}>
           <LinkText onPress={() => router.back()}>‹ fichas</LinkText>
-          <Pressable hitSlop={12} onPress={() => setSheet('menu')} accessibilityLabel="Opções da ficha">
-            <Text style={st.dots}>⋯</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 22 }}>
+            {canShare && (
+              <Pressable hitSlop={10} onPress={() => setSheet('compartilhar')} accessibilityRole="button" accessibilityLabel="Compartilhar ficha">
+                <Icon name="compartilhar" color={colors.lilac} size={20} />
+              </Pressable>
+            )}
+            <Pressable hitSlop={12} onPress={() => setSheet('menu')} accessibilityLabel="Opções da ficha">
+              <Text style={st.dots}>⋯</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={st.title}>
           {program.name}
@@ -147,6 +156,7 @@ export default function Pasta() {
       </Sheet>
 
       <Sheet visible={sheet === 'menu'} onClose={() => setSheet(null)} title={program.name}>
+        {canShare && <Option title="Compartilhar" detail="por QR code ou link; suas cargas não vão" onPress={() => setSheet('compartilhar')} />}
         <Option title="Renomear" onPress={() => { setNewName(program.name); setSheet('renomear'); }} />
         <Option
           title="Duplicar ficha"
@@ -163,6 +173,8 @@ export default function Pasta() {
           <Option title="Apagar ficha" danger detail="os treinos feitos continuam no histórico" onPress={confirmDeleteProgram} />
         )}
       </Sheet>
+
+      <ShareProgramSheet programId={program.id} visible={sheet === 'compartilhar'} onClose={() => setSheet(null)} />
 
       <Sheet visible={sheet === 'renomear'} onClose={() => setSheet(null)} title="Renomear ficha">
         <Field label="nome">

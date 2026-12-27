@@ -30,7 +30,7 @@ export default function Fichas() {
       <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 90 }]}>
         <ScreenTitle>fichas</ScreenTitle>
         {programs.length === 0 && (
-          <EmptyState title="Nenhuma ficha ainda" body="Uma ficha guarda os treinos de um programa (ex.: A1 → B → A2). Toque em + ficha para montar a sua, ou importe um backup em Ajustes." />
+          <EmptyState title="Nenhuma ficha ainda" body="Uma ficha guarda os treinos de um programa (ex.: A1 → B → A2). Toque em + ficha para montar a sua ou importar a de alguém. Seu backup entra em Ajustes." />
         )}
         {active.length > 0 && <Label>em uso</Label>}
         {active.map((p) => <ProgramCard key={p.id} p={p} />)}
