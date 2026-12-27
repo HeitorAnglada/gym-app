@@ -1,11 +1,14 @@
+import { useEventListener } from 'expo';
 import { useFocusEffect } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { CATALOG } from '../data/catalog.ts';
+import { EXERCISE_VIDEO } from '../data/videos.ts';
 import { bodyMap, fitBox, sceneAt, type Shape } from '../domain/corpo.ts';
-import { movementFor, MUSCLE_NAME, poseT, tempo, tempoPhase, VIEW, variantFor, type Movement } from '../domain/movimento.ts';
+import { movementFor, MUSCLE_NAME, poseT, tempo, tempoPhase, videoPhase, VIEW, variantFor, type Movement } from '../domain/movimento.ts';
 import { colors, fonts } from './theme.ts';
 import { Text } from './text.tsx';
 
@@ -14,11 +17,15 @@ const CATALOG_NAME = new Map(CATALOG.map((c) => [c.key, c.name]));
 
 /** Largura/altura do quadro da animação. */
 const RATIO = 1.45;
+/** Ponto do vídeo com o músculo contraído, para quando a animação fica parada. */
+const VIDEO_PEAK = 0.32;
 /** Quadro dos bonequinhos de frente e costas. */
 const MAP_BOX = '58 24 84 152';
 
 /**
- * Animação do exercício: corpo com volume fazendo o movimento, músculo alvo em açaí claro
+ * Demonstração do exercício: o vídeo 3D quando já existe (data/videos.ts); senão, o desenho abaixo.
+ *
+ * Desenho: corpo com volume fazendo o movimento, músculo alvo em açaí claro
  * (acende quando contrai) e os que ajudam em açaí escuro. Desenhada no app (SVG), então funciona
  * offline e vale também para exercícios criados pelo usuário. Sem movimento conhecido, não aparece.
  * `compact` (tela do treino): sem os bonequinhos de frente e costas, só as etiquetas.
@@ -28,6 +35,8 @@ export function MovementAnimation({ name, muscle, builtinKey, compact }: { name:
   const key = movementFor(original, muscle);
   const movement = useMemo(() => (key ? variantFor(key, original) : null), [key, original]);
   if (!movement) return null;
+  const video = builtinKey ? EXERCISE_VIDEO[builtinKey] : undefined;
+  if (video != null) return <VideoLoop key={video} source={video} hold={key === 'prancha'} movement={movement} compact={!!compact} />;
   return <MovementLoop movement={movement} compact={!!compact} />;
 }
 
@@ -46,11 +55,10 @@ function Shapes({ shapes }: { shapes: Shape[] }) {
   );
 }
 
-function MovementLoop({ movement, compact }: { movement: Movement; compact: boolean }) {
-  const [sec, setSec] = useState(0);
+/** Se a tela está na frente e se o Android pede para reduzir movimento. */
+function useMotion() {
   const [focused, setFocused] = useState(true);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const period = movement.period ?? 3.2;
 
   useFocusEffect(
     useCallback(() => {
@@ -62,6 +70,52 @@ function MovementLoop({ movement, compact }: { movement: Movement; compact: bool
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
   }, []);
+
+  return { focused, reduceMotion };
+}
+
+/**
+ * Vídeo de uma repetição, em loop e sem som. A legenda (contrai / segura / volta devagar)
+ * sai da posição do vídeo; em exercício parado (prancha) é sempre "segura".
+ */
+function VideoLoop({ source, hold, movement, compact }: { source: number; hold: boolean; movement: Movement; compact: boolean }) {
+  const { focused, reduceMotion } = useMotion();
+  const [phase, setPhase] = useState(videoPhase(0));
+  const player = useVideoPlayer(source, (p) => {
+    p.loop = true;
+    p.muted = true;
+    // não pausa a música de quem está treinando, nem segura a tela ligada (quem decide é o ajuste do app)
+    p.audioMixingMode = 'mixWithOthers';
+    p.keepScreenOnWhilePlaying = false;
+    p.timeUpdateEventInterval = 0.1;
+  });
+
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    if (player.duration > 0) setPhase(videoPhase(currentTime / player.duration));
+  });
+  useEventListener(player, 'sourceLoad', ({ duration }) => {
+    // com "reduzir movimento" ligado, fica parado com o músculo contraído
+    if (reduceMotion) player.seekBy(duration * VIDEO_PEAK - player.currentTime);
+  });
+
+  useEffect(() => {
+    if (focused && !reduceMotion) player.play();
+    else player.pause();
+    if (reduceMotion && player.duration > 0) player.seekBy(player.duration * VIDEO_PEAK - player.currentTime);
+  }, [player, focused, reduceMotion]);
+
+  return (
+    <MovementCard movement={movement} compact={compact} phase={reduceMotion ? null : hold ? 'segura' : phase} bleed>
+      {/* textureView: respeita o canto arredondado e a rolagem da tela no Android */}
+      <VideoView player={player} style={st.video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
+    </MovementCard>
+  );
+}
+
+function MovementLoop({ movement, compact }: { movement: Movement; compact: boolean }) {
+  const [sec, setSec] = useState(0);
+  const { focused, reduceMotion } = useMotion();
+  const period = movement.period ?? 3.2;
 
   useEffect(() => {
     if (!focused || reduceMotion) return;
@@ -82,22 +136,31 @@ function MovementLoop({ movement, compact }: { movement: Movement; compact: bool
   }, [movement, focused, reduceMotion]);
 
   const box = useMemo(() => fitBox(movement, RATIO).map((v) => v.toFixed(1)).join(' '), [movement]);
-  const muscles = useMemo(() => movement.muscles ?? { p: [], s: [] }, [movement]);
-  const maps = useMemo(() => (compact ? null : [bodyMap(muscles, false), bodyMap(muscles, true)]), [muscles, compact]);
-
   // com "reduzir movimento" ligado no Android, mostra o músculo contraído, parado
   const c = reduceMotion ? 1 : tempo(sec, period);
   const shapes = sceneAt(movement, poseT(movement, c), { contraction: c });
+
+  return (
+    <MovementCard movement={movement} compact={compact} phase={reduceMotion ? null : tempoPhase(sec, period)}>
+      <Svg width="100%" height="100%" viewBox={box}>
+        <Line x1={-200} y1={VIEW.ground} x2={400} y2={VIEW.ground} stroke={colors.line} strokeWidth={2} />
+        <Shapes shapes={shapes} />
+      </Svg>
+    </MovementCard>
+  );
+}
+
+/** Moldura comum ao vídeo e ao desenho: legenda do ritmo e músculos trabalhados. `bleed`: sem margem interna. */
+function MovementCard({ movement, compact, phase, bleed, children }: { movement: Movement; compact: boolean; phase: string | null; bleed?: boolean; children: ReactNode }) {
+  const muscles = useMemo(() => movement.muscles ?? { p: [], s: [] }, [movement]);
+  const maps = useMemo(() => (compact ? null : [bodyMap(muscles, false), bodyMap(muscles, true)]), [muscles, compact]);
   const label = `Animação do movimento. Alvo: ${muscles.p.map((m) => MUSCLE_NAME[m]).join(', ')}`;
 
   return (
     <View style={st.card}>
-      <View style={st.anim} accessible accessibilityLabel={label}>
-        <Svg width="100%" height="100%" viewBox={box}>
-          <Line x1={-200} y1={VIEW.ground} x2={400} y2={VIEW.ground} stroke={colors.line} strokeWidth={2} />
-          <Shapes shapes={shapes} />
-        </Svg>
-        {!reduceMotion && <Text style={st.phase}>{tempoPhase(sec, period)}</Text>}
+      <View style={[st.anim, bleed && st.bleed]} accessible accessibilityLabel={label}>
+        {children}
+        {phase && <Text style={st.phase}>{phase}</Text>}
         <Text style={st.caption}>movimento ilustrativo</Text>
       </View>
       {muscles.p.length > 0 && (
@@ -135,6 +198,8 @@ function MovementLoop({ movement, compact }: { movement: Movement; compact: bool
 const st = StyleSheet.create({
   card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   anim: { aspectRatio: RATIO, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 18 },
+  bleed: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
+  video: { width: '100%', height: '100%' },
   phase: { position: 'absolute', bottom: 6, left: 14, fontSize: 11, color: colors.lilac, fontFamily: fonts.num },
   caption: { position: 'absolute', bottom: 6, right: 12, fontSize: 10, color: colors.grey },
   info: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },

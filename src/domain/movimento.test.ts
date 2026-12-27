@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { CATALOG } from '../data/catalog.ts';
-import { figureAt, movementFor, MOVEMENTS, phase, poseT, skeletonAt, VIEW, type Movement, type MovementName } from './movimento.ts';
+import { figureAt, movementFor, MOVEMENTS, phase, poseT, skeletonAt, VIEW, type Movement, type MovementName, videoPhase } from './movimento.ts';
 
 describe('animação dos exercícios', () => {
   test('todo exercício do catálogo tem animação', () => {
@@ -105,4 +105,10 @@ describe('animação dos exercícios', () => {
     assert.ok(Math.abs(phase(1, 2) - 1) < 1e-9);
     assert.ok(phase(2, 2) < 1e-9);
   });
+});
+
+test('legenda do vídeo segue o ritmo dos 96 quadros', () => {
+  assert.deepEqual([0, 25, 26, 34, 35, 86, 87, 95, 96].map((f) => videoPhase(f / 96)), [
+    'contrai', 'contrai', 'segura', 'segura', 'volta devagar', 'volta devagar', 'alonga', 'alonga', 'contrai',
+  ]);
 });

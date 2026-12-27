@@ -130,6 +130,9 @@ export default function Ajustes() {
           <Text style={st.title}>kargo 1.0</Text>
           <Muted>por kairos</Muted>
         </View>
+        <Muted style={{ fontSize: 12 }}>
+          Boneco dos vídeos: “Generalized Human Body”, de tashtego (sketchfab.com/tashtego), modificado. Licença CC BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0).
+        </Muted>
       </ScrollView>
     </SafeAreaView>
   );

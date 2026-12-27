@@ -117,6 +117,15 @@ export function tempoPhase(seconds: number, period: number): 'contrai' | 'segura
   return 'alonga';
 }
 
+/** O mesmo para os vídeos, que têm ritmo próprio (96 quadros: 26 sobe, 9 segura, 52 desce, 9 alonga). x = fração do vídeo. */
+export function videoPhase(x: number): ReturnType<typeof tempoPhase> {
+  const f = Math.floor((((x % 1) + 1) % 1) * 96 + 1e-6);
+  if (f < 26) return 'contrai';
+  if (f < 35) return 'segura';
+  if (f < 87) return 'volta devagar';
+  return 'alonga';
+}
+
 /** Pose (t de figureAt) para uma contração c (0..1). */
 export const poseT = (m: Movement, c: number) => ((m.peak ?? 'b') === 'b' ? c : 1 - c);
 
