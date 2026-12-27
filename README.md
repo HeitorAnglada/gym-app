@@ -42,6 +42,16 @@ Em Fichas › abra uma ficha › botão de compartilhar: mostra um QR code e man
 
 O link abre a página `docs/index.html`, que passa a ficha para o app. Ela precisa do GitHub Pages ligado: Settings → Pages → branch `main`, pasta `/docs`.
 
+## Grupos
+
+A aba Grupos mostra o progresso dos amigos: placar da semana por treinos feitos, atividade e recordes. Só entra quem recebe o convite (link ou QR code, até 20 pessoas), e o login com Google só existe para isso: o treino continua sem conta e sem internet. As cargas começam escondidas.
+
+- Usa o Firebase (projeto `kargo-ec2a1`, plano grátis): Authentication com Google e Firestore. O celular manda só o resumo da semana e do mês, o último recorde e os treinos dos últimos 30 dias (letra, duração, recordes).
+- As permissões estão em `firestore.rules`. Mudou o arquivo, cole o conteúdo em Firebase › Firestore › Rules › Publish.
+- `npm run test:regras` testa as regras e o fluxo entre várias pessoas no emulador do Firestore (precisa de Java 21).
+- O login só aceita APK assinado com a chave cadastrada no projeto do Firebase (SHA-1).
+- O link do convite abre `docs/grupo/index.html` no GitHub Pages.
+
 ## Estrutura
 
 | Pasta | O que tem |
