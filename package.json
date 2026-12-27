@@ -6,6 +6,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo-google-fonts/unbounded": "^0.4.1",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.0.26",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
@@ -24,6 +25,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-video": "~58.0.14",
+    "firebase": "^13.5.1",
     "jest-expo": "~58.0.15",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
@@ -45,7 +47,8 @@
     "test": "node --import ./scripts/test-hooks.mjs --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "backup:heitor": "node scripts/backup-from-plan.ts"
+    "backup:heitor": "node scripts/backup-from-plan.ts",
+    "test:regras": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-kargo \"node --import ./scripts/test-hooks.mjs --test src/nuvem/grupos.emu.ts\""
   },
   "private": true
 }

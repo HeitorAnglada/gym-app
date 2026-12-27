@@ -1,0 +1,154 @@
+rules_version = '2';
+
+// Regras dos grupos do kargo. Cole em Firebase › Firestore › Rules › Publish.
+// Testes: npm run test:regras (ver README).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+    function groupPath(gid) { return /databases/$(db)/documents/groups/$(gid); }
+    function memberPath(gid, uid) { return /databases/$(db)/documents/groups/$(gid)/members/$(uid); }
+    function isMember(gid) { return signedIn() && exists(memberPath(gid, me())); }
+    function isOwner(gid) { return signedIn() && get(groupPath(gid)).data.ownerId == me(); }
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function count(v, max) { return v is int && v >= 0 && v <= max; }
+
+    // Lista dos meus grupos: só eu vejo.
+    match /users/{uid}/groups/{gid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
+        && text(request.resource.data.name, 30);
+    }
+
+    // Quem tem o código vê o nome do grupo e de quem convidou, mesmo antes de entrar com a
+    // conta. O código tem 130 bits (não dá para adivinhar) e ninguém consegue listar os convites.
+    match /invites/{code} {
+      allow get: if true;
+      allow create: if code.matches('[A-Z2-7]{26}')
+        && request.resource.data.keys().hasOnly(['groupId', 'groupName', 'by', 'expires'])
+        && isMember(request.resource.data.groupId)
+        && getAfter(groupPath(request.resource.data.groupId)).data.invite == code
+        && request.resource.data.groupName == get(groupPath(request.resource.data.groupId)).data.name
+        && text(request.resource.data.by, 40)
+        && request.resource.data.expires is timestamp;
+      allow delete: if isMember(resource.data.groupId);
+    }
+
+    match /groups/{gid} {
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+      function changed() { return after().diff(before()).affectedKeys(); }
+
+      function validInvite() {
+        return (after().invite == null && after().inviteExpires == null)
+          || (after().invite.matches('[A-Z2-7]{26}')
+            && after().inviteExpires is timestamp
+            && after().inviteExpires <= request.time + duration.value(8, 'd'));
+      }
+      function joining() {
+        return changed().hasOnly(['memberCount'])
+          && after().memberCount == before().memberCount + 1
+          && after().memberCount <= 20
+          && !exists(memberPath(gid, me())) && existsAfter(memberPath(gid, me()));
+      }
+      function leaving() {
+        return after().memberCount == before().memberCount - 1
+          && exists(memberPath(gid, me())) && !existsAfter(memberPath(gid, me()))
+          && (before().ownerId == me()
+            ? changed().hasOnly(['memberCount', 'ownerId']) && after().ownerId != me() && existsAfter(memberPath(gid, after().ownerId))
+            : changed().hasOnly(['memberCount']));
+      }
+      function ownerRemoving() {
+        return before().ownerId == me()
+          && changed().hasOnly(['memberCount', 'invite', 'inviteExpires'])
+          && after().memberCount == before().memberCount - 1
+          && after().memberCount >= 1
+          && after().invite == null && after().inviteExpires == null;
+      }
+
+      allow get: if isMember(gid);
+      allow create: if signedIn()
+        && after().keys().hasOnly(['name', 'ownerId', 'memberCount', 'createdAt', 'invite', 'inviteExpires'])
+        && text(after().name, 30)
+        && after().ownerId == me()
+        && after().memberCount == 1
+        && after().createdAt == request.time
+        && after().invite == null && after().inviteExpires == null
+        && existsAfter(memberPath(gid, me()));
+      allow update: if signedIn() && (
+        joining() || leaving() || ownerRemoving()
+        || (changed().hasOnly(['invite', 'inviteExpires']) && isMember(gid) && validInvite()));
+      allow delete: if signedIn() && before().ownerId == me() && before().memberCount == 1
+        && !existsAfter(memberPath(gid, me()));
+
+      match /members/{uid} {
+        function validRecord(r) {
+          return r == null || (r.keys().hasOnly(['exercise', 'load'])
+            && (r.exercise == null || text(r.exercise, 60))
+            && (r.load == null || (r.load is number && r.load >= 0 && r.load <= 2000)));
+        }
+        function validMember(d) {
+          return d.keys().hasOnly(['name', 'photo', 'invite', 'joinedAt', 'week', 'days', 'weekCount', 'month', 'monthCount', 'streak', 'goal', 'record'])
+            && text(d.name, 40)
+            // só foto do Google: outro endereço serviria para espiar quem abre o grupo
+            && (d.photo == null || (d.photo is string && d.photo.size() <= 500 && d.photo.matches('https://[a-z0-9]+[.]googleusercontent[.]com/.*')))
+            && d.week.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.month.matches('[0-9]{4}-[0-9]{2}')
+            && d.days is list && d.days.size() == 7 && d.days.hasOnly([0, 1])
+            && count(d.weekCount, 50) && count(d.monthCount, 200) && count(d.streak, 5000) && count(d.goal, 50)
+            && validRecord(d.record);
+        }
+        function invited() {
+          let g = get(groupPath(gid)).data;
+          return g.invite != null && g.invite == request.resource.data.invite && g.inviteExpires > request.time
+            && getAfter(groupPath(gid)).data.memberCount == g.memberCount + 1;
+        }
+        function founding() {
+          return !exists(groupPath(gid)) && getAfter(groupPath(gid)).data.ownerId == me();
+        }
+
+        allow read: if isMember(gid);
+        allow create: if signedIn() && me() == uid && validMember(request.resource.data)
+          && request.resource.data.joinedAt == request.time
+          && (founding() || invited());
+        allow update: if signedIn() && me() == uid && validMember(request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['joinedAt', 'invite']);
+        allow delete: if signedIn() && (
+          (!existsAfter(groupPath(gid)) && me() == uid)
+          || ((me() == uid || isOwner(gid))
+            && getAfter(groupPath(gid)).data.ownerId != uid
+            && getAfter(groupPath(gid)).data.memberCount == get(groupPath(gid)).data.memberCount - 1));
+      }
+
+      match /events/{eid} {
+        function validRecords(r) {
+          return r is list && r.size() <= 3
+            && (r.size() < 1 || validEventRecord(r[0])) && (r.size() < 2 || validEventRecord(r[1])) && (r.size() < 3 || validEventRecord(r[2]));
+        }
+        function validEventRecord(r) {
+          return r.keys().hasOnly(['exercise', 'load'])
+            && (r.exercise == null || text(r.exercise, 60))
+            && (r.load == null || (r.load is number && r.load >= 0 && r.load <= 2000));
+        }
+        function validEvent(d) {
+          return d.keys().hasOnly(['uid', 'workoutId', 'code', 'exercises', 'minutes', 'records', 'at', 'likes'])
+            && d.uid == me() && text(d.workoutId, 40) && eid == me() + '_' + d.workoutId
+            && (d.code == null || text(d.code, 4))
+            && count(d.exercises, 100) && count(d.minutes, 1440)
+            && d.at is timestamp && d.at <= request.time + duration.value(1, 'd')
+            && validRecords(d.records);
+        }
+        function likes(d) { return d.get('likes', {}); }
+
+        allow read: if isMember(gid);
+        allow create: if isMember(gid) && validEvent(request.resource.data) && likes(request.resource.data).size() == 0;
+        allow update: if isMember(gid) && (
+          (resource.data.uid == me() && validEvent(request.resource.data) && likes(request.resource.data) == likes(resource.data))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+            && likes(request.resource.data).diff(likes(resource.data)).affectedKeys().hasOnly([me()])
+            && likes(request.resource.data).get(me(), true) == true));
+        allow delete: if signedIn() && (resource.data.uid == me() || isOwner(gid));
+      }
+    }
+  }
+}

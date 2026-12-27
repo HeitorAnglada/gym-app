@@ -12,12 +12,12 @@ import { colors } from './theme.ts';
 const MAX_MODULES = 125;
 const QUIET = 4;
 
-/** Desenho do QR code do link da ficha, ou null quando a ficha é grande demais para um QR legível. */
-export function qrPath(code: string): { size: number; d: string } | null {
+/** Desenho do QR code do link (página + código), ou null quando a ficha é grande demais para um QR legível. */
+export function qrPath(code: string, page = SHARE_PAGE): { size: number; d: string } | null {
   try {
     const qr = qrcode(0, 'L');
     // o código é só A–Z e 2–7: o modo alfanumérico deixa o QR bem menor
-    qr.addData(`${SHARE_PAGE}#`, 'Byte');
+    qr.addData(`${page}#`, 'Byte');
     qr.addData(code, 'Alphanumeric');
     qr.make();
     const n = qr.getModuleCount();
@@ -38,11 +38,11 @@ export function qrPath(code: string): { size: number; d: string } | null {
   }
 }
 
-export function QrCode({ code, size }: { code: string; size: number }) {
-  const qr = useMemo(() => qrPath(code), [code]);
+export function QrCode({ code, size, page, label = 'QR code da ficha' }: { code: string; size: number; page?: string; label?: string }) {
+  const qr = useMemo(() => qrPath(code, page), [code, page]);
   if (!qr) return null;
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.white }} accessible accessibilityRole="image" accessibilityLabel="QR code da ficha">
+    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.white }} accessible accessibilityRole="image" accessibilityLabel={label}>
       <Svg width={size} height={size} viewBox={`0 0 ${qr.size} ${qr.size}`}>
         <Path d={qr.d} fill={colors.bg} />
       </Svg>
