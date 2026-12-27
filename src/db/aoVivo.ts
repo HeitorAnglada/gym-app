@@ -1,0 +1,90 @@
+/**
+ * Treino fora do app: o que a notificação (tela de bloqueio, barra, topo da tela) mostra e o que
+ * os botões dela fazem. Usa as mesmas ações da tela de treino.
+ */
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { formatLoad } from '../domain/editing.ts';
+import { plannedSets } from '../domain/session.ts';
+import { currentExercise, endSet, nextValues, nudgeRunningRest, startSet, targetOf } from './treino.ts';
+import { exerciseOutlook, getOpenWorkout, loadWorkout, type WorkoutData } from './workout.ts';
+
+type Db = SQLiteDatabase;
+
+export type LiveAction = 'serie' | 'descanso' | 'mais15';
+
+/** Lido pelo módulo nativo (LiveState.kt): mudou aqui, muda lá. */
+export interface LiveState {
+  header: string;
+  title: string;
+  overTitle: string | null;
+  text: string;
+  /** Início do relógio em ms, ou null sem relógio. */
+  startedAt: number | null;
+  targetSec: number | null;
+  actions: { id: LiveAction; title: string; hideWhenOver?: boolean }[];
+  expiresAt: number;
+}
+
+/** Sem finalização automática (0 h), a notificação de um treino esquecido ainda some um dia. */
+const FALLBACK_HOURS = 12;
+
+export async function liveState(db: Db, data: WorkoutData, autoFinishHours: number): Promise<LiveState> {
+  const { workout, exercises } = data;
+  const lastActivity = new Date(workout.last_activity_at ?? workout.started_at).getTime();
+  const expiresAt = lastActivity + (autoFinishHours || FALLBACK_HOURS) * 3600_000;
+  const treino = `Treino ${workout.routine_code ?? ''}`.trim();
+  const current = currentExercise(data);
+  if (!current) {
+    return { header: treino, title: 'Todas as séries feitas', overTitle: null, text: 'Abra o kargo para finalizar o treino.', startedAt: null, targetSec: null, actions: [], expiresAt };
+  }
+
+  const outlook = await exerciseOutlook(db, current.exercise_id, targetOf(current), current.step_kg, current.initial_load, workout.id);
+  const { load, reps } = nextValues(current, outlook.prefill);
+  const planned = plannedSets(current.sets_min, current.sets_max, current.sets_adjust);
+  const done = current.sets.length;
+  const serie = `série ${done + 1} de ${Math.max(planned.max, done + 1)}`;
+  // carga na frente: se o Android cortar a linha, corta o nome do exercício
+  const text = `${load ? `${formatLoad(load)} kg × ${reps}` : `${reps} reps`} · ${current.name}`;
+  const startedAt = workout.phase_started_at ? new Date(workout.phase_started_at).getTime() : null;
+
+  if (workout.phase === 'serie') {
+    return { header: treino, title: serie.replace('s', 'S'), overTitle: null, text, startedAt, targetSec: null, actions: [{ id: 'descanso', title: 'Iniciar descanso' }], expiresAt };
+  }
+  const start = { id: 'serie', title: 'Iniciar série' } as const;
+  if (workout.phase === 'descanso') {
+    const between = done === 0 && exercises.some((e) => e.sets.length > 0);
+    return {
+      header: between ? `a seguir · ${serie}` : serie,
+      title: 'Descanso',
+      overTitle: 'Hora da série',
+      text,
+      startedAt,
+      targetSec: workout.rest_target_sec || null,
+      actions: [start, { id: 'mais15', title: '+15s', hideWhenOver: true }],
+      expiresAt,
+    };
+  }
+  return { header: serie, title: treino, overTitle: null, text, startedAt: null, targetSec: null, actions: [start], expiresAt };
+}
+
+/** O que fazer com o aviso do fim do descanso depois do botão. undefined = deixar como está. */
+export type RestAlert = { left: number; target: number; nextName: string } | null | undefined;
+
+/** Botão da notificação, no treino aberto. Toque repetido ou atrasado não faz nada. */
+export async function runLiveAction(db: Db, action: LiveAction): Promise<{ workoutId: string; alert: RestAlert } | null> {
+  const open = await getOpenWorkout(db);
+  const data = open && (await loadWorkout(db, open.id));
+  if (!data) return null;
+  const workoutId = data.workout.id;
+  if (action === 'serie') {
+    return { workoutId, alert: (await startSet(db, data)) ? null : undefined };
+  }
+  if (action === 'descanso') {
+    if (data.workout.phase !== 'serie') return { workoutId, alert: undefined };
+    const rest = await endSet(db, data);
+    return { workoutId, alert: rest ? { left: rest.seconds, target: rest.seconds, nextName: rest.nextName } : undefined };
+  }
+  const nudged = await nudgeRunningRest(db, data, 15);
+  return { workoutId, alert: nudged ? { ...nudged, nextName: currentExercise(data)?.name ?? '' } : undefined };
+}

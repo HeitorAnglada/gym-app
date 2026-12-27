@@ -10,8 +10,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { exportBackup, importBackup } from '../db/index.ts';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../db/settings.ts';
 import { dayMonth } from '../domain/dates.ts';
+import { playerNames } from '../domain/musica.ts';
 import { allowExactAlarm, clearOngoing, exactAlarmAllowed } from '../ui/alerts.ts';
 import { BigButton, Card, Chips, Label, LinkText, Muted, ScreenTitle, Toggle, s } from '../ui/components.tsx';
+import { MusicAccessSheet } from '../ui/MusicBar.tsx';
+import { music, useMusic } from '../ui/musica.ts';
 import { colors, fonts } from '../ui/theme.ts';
 import { FONT_SCALES, Text, setFontScale } from '../ui/text.tsx';
 
@@ -21,6 +24,8 @@ export default function Ajustes() {
   const [message, setMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [exactAlarm, setExactAlarm] = useState(true);
+  const player = useMusic();
+  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     getSettings(db).then(setSettings);
@@ -109,6 +114,27 @@ export default function Ajustes() {
           onPress={() => change('autoFinishHours', HOURS[(HOURS.indexOf(settings.autoFinishHours) + 1) % HOURS.length])}
         />
 
+        {player && (
+          <>
+            <Label>música</Label>
+            {player.installed.length ? (
+              <>
+                <Toggle label="Controles de música no treino" value={settings.spotify} onChange={(v) => change('spotify', v)} />
+                <Row
+                  title="Acesso à música"
+                  detail={player.access ? `${playerNames(player.installed)} · conectado` : 'conectar'}
+                  onPress={() => {
+                    setConnecting(!player.access);
+                    if (player.access) music?.openAccessSettings().catch(() => {});
+                  }}
+                />
+              </>
+            ) : (
+              <Muted>Instale o Spotify ou o YouTube Music neste celular para controlar a música pelo treino.</Muted>
+            )}
+          </>
+        )}
+
         <Label>dados</Label>
         <Row title="Exportar backup" detail={settings.lastExportAt ? `último: ${dayMonth(new Date(settings.lastExportAt))}` : 'salvar no Drive ou mandar pra você'} onPress={onExport} />
         <Row title="Importar backup" detail="troca os dados deste aparelho" onPress={onPick} />
@@ -134,6 +160,7 @@ export default function Ajustes() {
           Boneco dos vídeos: “Generalized Human Body”, de tashtego (sketchfab.com/tashtego), modificado. Licença CC BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0).
         </Muted>
       </ScrollView>
+      <MusicAccessSheet visible={connecting && !player?.access} onClose={() => setConnecting(false)} />
     </SafeAreaView>
   );
 }

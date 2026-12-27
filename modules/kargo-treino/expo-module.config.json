@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.kairos.kargo.treino.KargoTreinoModule"]
+  }
+}
