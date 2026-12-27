@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+  <!-- O tipo "health" (treino) pede esta ou uma permissão de sensor. O kargo não lê sensores. -->
+  <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+  <!-- Notificação ao vivo: destaque na tela de bloqueio e reloginho no topo (Android 16+). -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+  <application>
+    <service
+      android:name=".TreinoService"
+      android:exported="false"
+      android:foregroundServiceType="health" />
+    <service
+      android:name=".TreinoActionService"
+      android:exported="false" />
+  </application>
+</manifest>

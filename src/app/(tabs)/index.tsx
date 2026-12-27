@@ -10,6 +10,7 @@ import { getSettings } from '../../db/settings.ts';
 import { streak } from '../../domain/resumo.ts';
 import { autoFinishStale, deleteWorkout, finishWorkout, getOpenWorkout, loadWorkout, startWorkout, type WorkoutData } from '../../db/workout.ts';
 import { clearOngoing } from '../../ui/alerts.ts';
+import { syncLive } from '../../ui/aoVivo.ts';
 import { addDays, dayMonth, MONTH_LONG, sameDay, startOfWeek, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../domain/dates.ts';
 import { BigButton, Card, Label, LinkText, Muted, Option, Sheet, s } from '../../ui/components.tsx';
 import { Icon } from '../../ui/icons.tsx';
@@ -45,6 +46,7 @@ export default function Inicio() {
         if (await autoFinishStale(db, settings.autoFinishHours)) await clearOngoing();
         const ow = await getOpenWorkout(db);
         const od = ow ? await loadWorkout(db, ow.id) : null;
+        if (od) syncLive(db, od);
         const n = await getNextRoutine(db);
         const rs = n?.program ? await listRoutines(db, n.program.id) : [];
         const w = await listWorkouts(db, monday.toISOString(), addDays(monday, 7).toISOString());

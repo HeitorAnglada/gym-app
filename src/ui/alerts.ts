@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform, Vibration } from 'react-native';
 
 import { formatClock } from '../domain/rest.ts';
+import { liveNative, liveOrder } from './aoVivoNative.ts';
 
 const ONGOING_ID = 'kargo-treino';
 const REST_ID = 'kargo-descanso';
@@ -112,7 +113,7 @@ export async function allowExactAlarm(): Promise<boolean> {
   }
 }
 
-/** Notificação fixa enquanto o treino está aberto (tocar volta pro app). */
+/** Notificação fixa simples, onde não há a do módulo kargo-treino (ver aoVivo.ts). */
 export async function showOngoing(title: string, body: string) {
   await Notifications.scheduleNotificationAsync({
     identifier: ONGOING_ID,
@@ -122,6 +123,8 @@ export async function showOngoing(title: string, body: string) {
 }
 
 export async function clearOngoing() {
+  liveOrder.last += 1;
+  await liveNative?.hide().catch(() => {});
   await Notifications.dismissNotificationAsync(ONGOING_ID).catch(() => {});
   await cancelRestEnd();
 }

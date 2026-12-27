@@ -9,7 +9,7 @@ App Android de treino de academia: mostra a ficha do dia, anota as cargas e cont
 
 ## Estado
 
-A v1 tem: tela de treino (série/descanso, timer que conta pra cima com aviso no alvo, cargas com −/+, troca por substituto, extras, ordem livre, só prioridades), resumo do fim do treino, histórico com calendário e detalhe editável por 7 dias, página de cada exercício (gráfico, recordes, descanso médio), montagem de pastas e fichas pelo app, catálogo de 108 exercícios e backup em JSON.
+A v1 tem: tela de treino (série/descanso, timer que conta pra cima com aviso no alvo, cargas com −/+, troca por substituto, extras, ordem livre, só prioridades), resumo do fim do treino, histórico com calendário e detalhe editável por 7 dias, página de cada exercício (gráfico, recordes, descanso médio), montagem de pastas e fichas pelo app, catálogo de 108 exercícios, controles do Spotify e do YouTube Music na tela de treino, treino pela tela de bloqueio (iniciar série e descanso sem abrir o app) e backup em JSON.
 
 ## Rodar
 
@@ -46,6 +46,8 @@ npx eas-cli@latest build --platform android --profile production   # AAB para a 
 | `src/data/` | Catálogo de exercícios e a ficha do Heitor. |
 | `assets/exercicios/` | Vídeo de cada exercício (`<key>.mp4`, 720×496, sem som, menos de 300 KB), listados em `src/data/videos.ts`. Sem vídeo, aparece o boneco desenhado. |
 | `src/ui/` | Cores, fontes, ícones e componentes. |
+| `modules/kargo-treino/` | Módulo Android (Kotlin) da notificação do treino: relógio, barra e botões na tela de bloqueio. Os botões rodam a tarefa JS registrada em `index.ts`. |
+| `modules/kargo-spotify/` | Módulo Android (Kotlin) que lê e controla a música do Spotify e do YouTube Music pela sessão de mídia do sistema. Precisa do acesso a notificações, não usa login nem a API deles, e não funciona no Expo Go. |
 
 Os dados ficam só no aparelho. Toda tabela tem id UUID, `updated_at` e `deleted_at`, para a sincronização com login entrar depois sem migrar dados.
 

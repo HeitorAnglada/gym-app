@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { listSubstitutes, setExerciseStep } from '../db/editing.ts';
-import { getSettings, type Settings } from '../db/settings.ts';
+import { getSettings, setSetting, type Settings } from '../db/settings.ts';
 import {
   addSet, changeRest, currentExercise, endSet, goToExercise, moveOn, nextValues, nudgeRunningRest, removeSet, setNext, startSet, targetOf, toggleSkip,
 } from '../db/treino.ts';
@@ -20,9 +20,11 @@ import { formatLoad, parseLoad, parseStep, STEP_OPTIONS } from '../domain/editin
 import { addLoad } from '../domain/progression.ts';
 import { formatClock } from '../domain/rest.ts';
 import { afterSet, describeSets, plannedSets, upcoming } from '../domain/session.ts';
-import { askPermission, buzz, cancelRestEnd, clearOngoing, restEndNow, scheduleRestEnd, setupAlerts, showOngoing } from '../ui/alerts.ts';
+import { askPermission, buzz, cancelRestEnd, clearOngoing, restEndNow, scheduleRestEnd, setupAlerts } from '../ui/alerts.ts';
+import { onLiveAction, syncLive } from '../ui/aoVivo.ts';
 import { BigButton, Chips, Field, Input, Label, LinkText, Muted, Option, Sheet, SheetActions, Stepper, s } from '../ui/components.tsx';
 import { MovementAnimation } from '../ui/MovementAnimation.tsx';
+import { MusicBar } from '../ui/MusicBar.tsx';
 import { colors, fonts, radius } from '../ui/theme.ts';
 import { Text } from '../ui/text.tsx';
 import { showDialog } from '../ui/dialog.tsx';
@@ -72,6 +74,7 @@ export default function Treino() {
   const reload = useCallback(async () => {
     const d = await loadWorkout(db, id);
     setData(d);
+    if (d) syncLive(db, d);
     return d;
   }, [db, id]);
 
@@ -123,6 +126,8 @@ export default function Treino() {
       try {
         await setupAlerts();
         permission.current = await askPermission();
+        // a notificação do treino só aparece depois da permissão
+        if (permission.current && !left) reload().catch(() => {});
       } catch {
         permission.current = false;
       }
@@ -131,16 +136,14 @@ export default function Treino() {
       left = true;
       if (keep) deactivateKeepAwake('treino').catch(() => {});
     };
-  }, [db]);
+  }, [db, reload]);
 
   const workout = data?.workout;
   const exercises = data?.exercises ?? [];
   const current = data ? currentExercise(data) : null;
 
-  // notificação fixa
-  useEffect(() => {
-    if (workout?.routine_code) showOngoing(`Treino ${workout.routine_code} em andamento`, 'Toque para voltar ao treino');
-  }, [workout?.routine_code]);
+  // botões da notificação (tela de bloqueio) também mudam este treino
+  useEffect(() => onLiveAction(() => { reload().catch(() => {}); }), [reload]);
 
   // o que se sabe do exercício atual
   const currentKey = current ? `${current.id}:${current.exercise_id}:${current.sets_min}:${current.reps_max}` : '';
@@ -332,6 +335,13 @@ export default function Treino() {
     return act(() => deleteSet(db, set.id));
   };
 
+  /** Some com o convite da barra de música; volta por Ajustes. */
+  const hideMusic = () => {
+    setSettings((st0) => st0 && { ...st0, spotify: false });
+    setSetting(db, 'spotify', false).catch(() => {});
+    showDialog('Barra escondida', 'Para conectar a música depois, vá em Ajustes › música.');
+  };
+
   // ---------- tela ----------
 
   const isRest = workout.phase === 'descanso';
@@ -521,6 +531,8 @@ export default function Treino() {
             </>
           )}
         </ScrollView>
+
+        <MusicBar enabled={!!settings?.spotify} onHide={hideMusic} />
 
         {current ? (
           workout.phase === 'serie' ? (
