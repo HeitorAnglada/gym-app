@@ -386,7 +386,7 @@ export default function Treino() {
         <ActionButton icon="⇄" title="trocar exercício" onPress={openSwap} dim={done > 0} />
         <ActionButton icon={showMove ? '■' : '▶'} title={showMove ? 'esconder movimento' : 'ver movimento'} onPress={() => setShowMove((v) => !v)} active={showMove} />
       </View>
-      {showMove && <MovementAnimation name={current.name} muscle={current.muscle_group} builtinKey={current.builtin_key} compact />}
+      {showMove && <MovementAnimation name={current.name} muscle={current.muscle_group} builtinKey={current.builtin_key} />}
     </>
   );
   const hints = current && (

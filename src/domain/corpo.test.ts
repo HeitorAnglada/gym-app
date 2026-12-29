@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { CATALOG } from '../data/catalog.ts';
-import { bodyMap, fitBox, sceneAt } from './corpo.ts';
-import { movementFor, MOVEMENTS, skeletonAt, poseT, tempo, tempoPhase, variantFor, WORK, type Movement } from './movimento.ts';
+import { fitBox, sceneAt } from './corpo.ts';
+import { movementFor, MOVEMENTS, skeletonAt, poseT, tempo, variantFor, WORK, type Movement } from './movimento.ts';
 
 const entries = Object.entries(MOVEMENTS) as [keyof typeof MOVEMENTS, Movement][];
 
@@ -27,12 +27,10 @@ describe('corpo e músculos da animação', () => {
     }
   });
 
-  test('o músculo alvo aparece no desenho e no mapa de frente ou de costas', () => {
+  test('o músculo alvo aparece no desenho', () => {
     for (const [k, m] of entries) {
       const scene = sceneAt(m, poseT(m, 1), { contraction: 1 });
       assert.ok(scene.some((s) => s.fill === '#9B55CC'), `${k}: alvo não desenhado`);
-      const maps = [...bodyMap(m.muscles!, false), ...bodyMap(m.muscles!, true)];
-      assert.ok(maps.some((s) => s.fill === '#9B55CC'), `${k}: alvo fora do mapa`);
     }
   });
 
@@ -41,7 +39,6 @@ describe('corpo e músculos da animação', () => {
     assert.equal(tempo(0.4 * 3.2, 3.2), 1);
     assert.ok(tempo(0.6 * 3.2, 3.2) > 0 && tempo(0.6 * 3.2, 3.2) < 1);
     assert.equal(tempo(0.95 * 3.2, 3.2), 0);
-    assert.deepEqual([0.1, 0.4, 0.6, 0.95].map((x) => tempoPhase(x * 3.2, 3.2)), ['contrai', 'segura', 'volta devagar', 'alonga']);
   });
 
   test('exercícios da ficha do Heitor pegam o movimento e o alvo certos', () => {

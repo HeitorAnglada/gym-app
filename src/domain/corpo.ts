@@ -491,18 +491,6 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
   return `M${f(x + r)} ${f(y)}H${f(x + w - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + w)} ${f(y + r)}V${f(y + h - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + w - r)} ${f(y + h)}H${f(x + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y + h - r)}V${f(y + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z`;
 }
 
-// ---------------------------------------------------------------------------
-// mapa do corpo (frente e costas, parado) com os músculos do exercício
-
-const MAP_FRONT: Movement = {
-  front: true, anchor: 'an', at: [null, 170],
-  a: { torso: -90, uarm: 80, farm: 86, thigh: 94, shin: 90 }, b: { torso: -90, uarm: 80, farm: 86, thigh: 94, shin: 90 },
-};
-
-export function bodyMap(muscles: { p: MuscleId[]; s: MuscleId[] }, back: boolean): Shape[] {
-  return sceneAt({ ...MAP_FRONT, back, muscles }, 0, { contraction: 0.6, props: false });
-}
-
 /**
  * Quadro (viewBox) que cabe o movimento inteiro com folga, para o corpo ocupar o espaço
  * em vez de ficar pequeno no canto. Sempre inclui o chão. Proporção fixa `ratio` (largura/altura).

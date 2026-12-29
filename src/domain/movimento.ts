@@ -101,29 +101,11 @@ export const MUSCLE_NAME: Record<MuscleId, string> = {
 export function tempo(seconds: number, period: number): number {
   const x = (((seconds / period) % 1) + 1) % 1;
   const ease = (v: number) => (1 - Math.cos(Math.PI * v)) / 2;
-  const UP = 0.32, TOP = 0.13, DOWN = 0.45; // o resto (0,10) é a pausa embaixo; mesmo corte de tempoPhase
+  const UP = 0.32, TOP = 0.13, DOWN = 0.45; // o resto (0,10) é a pausa embaixo
   if (x < UP) return ease(x / UP);
   if (x < UP + TOP) return 1;
   if (x < UP + TOP + DOWN) return 1 - ease((x - UP - TOP) / DOWN);
   return 0;
-}
-
-/** Em que parte da repetição está, para a legenda embaixo da animação. */
-export function tempoPhase(seconds: number, period: number): 'contrai' | 'segura' | 'volta devagar' | 'alonga' {
-  const x = (((seconds / period) % 1) + 1) % 1;
-  if (x < 0.32) return 'contrai';
-  if (x < 0.45) return 'segura';
-  if (x < 0.9) return 'volta devagar';
-  return 'alonga';
-}
-
-/** O mesmo para os vídeos, que têm ritmo próprio (96 quadros: 26 sobe, 9 segura, 52 desce, 9 alonga). x = fração do vídeo. */
-export function videoPhase(x: number): ReturnType<typeof tempoPhase> {
-  const f = Math.floor((((x % 1) + 1) % 1) * 96 + 1e-6);
-  if (f < 26) return 'contrai';
-  if (f < 35) return 'segura';
-  if (f < 87) return 'volta devagar';
-  return 'alonga';
 }
 
 /** Pose (t de figureAt) para uma contração c (0..1). */
