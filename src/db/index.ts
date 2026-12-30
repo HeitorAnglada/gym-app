@@ -23,7 +23,7 @@ export async function transaction(db: SQLiteDatabase, task: (tx: SQLiteDatabase)
   });
 }
 
-/** Roda as migrações pendentes e coloca o catálogo no primeiro uso. Passado ao SQLiteProvider como onInit. */
+/** Roda as migrações pendentes e completa o catálogo. Passado ao SQLiteProvider como onInit. */
 export async function initDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -36,10 +36,19 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
     });
     version += 1;
   }
-  const count = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM exercise');
-  if (!count || count.n === 0) {
-    await insertRows(db, 'exercise', catalogRows(newId, nowIso()));
-  }
+  await addMissingCatalog(db);
+}
+
+/**
+ * Coloca no banco os exercícios do catálogo que ele ainda não tem: todos no primeiro uso, só os novos
+ * depois de uma atualização do app ou de importar um backup antigo. Os que já existem (mesmo com
+ * outro nome ou apagados) ficam como estão.
+ */
+async function addMissingCatalog(db: SQLiteDatabase): Promise<void> {
+  const rows = await db.getAllAsync<{ builtin_key: string }>('SELECT builtin_key FROM exercise WHERE builtin_key IS NOT NULL');
+  const have = new Set(rows.map((r) => r.builtin_key));
+  const missing = catalogRows(newId, nowIso()).filter((r) => !have.has(r.builtin_key as string));
+  if (missing.length > 0) await transaction(db, (tx) => insertRows(tx, 'exercise', missing));
 }
 
 async function insertRows(db: SQLiteDatabase, table: string, rows: Row[]): Promise<void> {
@@ -77,6 +86,7 @@ export async function importBackup(db: SQLiteDatabase, data: unknown): Promise<v
       // backup de antes da série única ainda traz faixas ("3 a 4")
       await tx.execAsync(SINGLE_SET_COUNT_SQL);
     });
+    await addMissingCatalog(db);
   } finally {
     await db.execAsync('PRAGMA foreign_keys = ON;');
   }

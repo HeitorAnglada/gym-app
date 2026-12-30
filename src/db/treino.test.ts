@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { CATALOG } from '../data/catalog.ts';
 import { HEITOR_PROGRAM } from '../data/heitor.ts';
 import { openTestDatabase } from '../test/sqlite.ts';
 import { backupFromPlan } from './backup.ts';
@@ -88,10 +89,28 @@ describe('banco novo e backup', () => {
       await initDatabase(fresh);
       await initDatabase(fresh);
       assert.equal((await fresh.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version, SCHEMA_VERSION);
-      assert.equal((await fresh.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM exercise'))?.n, 108);
+      assert.equal((await fresh.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM exercise'))?.n, CATALOG.length);
     } finally {
       done();
     }
+  });
+
+  test('atualizar o app traz os exercícios novos do catálogo e não mexe nos que já existem', async () => {
+    const NEW = ['agachamento-sem-peso', 'flexao-diamante'];
+    const total = async () => (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM exercise'))?.n;
+    await db.runAsync(`UPDATE exercise SET name = 'Meu supino', step_kg = 1 WHERE builtin_key = 'supino-reto-barra'`);
+    await db.runAsync(`UPDATE exercise SET deleted_at = '2026-11-21' WHERE builtin_key = 'sissy-squat'`);
+    await db.runAsync(`DELETE FROM exercise WHERE builtin_key IN (?, ?)`, ...NEW);
+    const oldBackup = await exportBackup(db);
+    const before = await db.getAllAsync('SELECT * FROM exercise ORDER BY id');
+
+    await initDatabase(db);
+    assert.equal(await total(), CATALOG.length);
+    assert.deepEqual(await db.getAllAsync('SELECT * FROM exercise WHERE builtin_key NOT IN (?, ?) ORDER BY id', ...NEW), before);
+
+    // backup feito numa versão antiga também não tira os novos do app
+    await importBackup(db, oldBackup);
+    assert.equal(await total(), CATALOG.length);
   });
 
   test('a ficha do Heitor entra em uso e o próximo é o A1', async () => {

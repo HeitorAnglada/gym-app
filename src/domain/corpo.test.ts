@@ -51,6 +51,11 @@ describe('corpo e músculos da animação', () => {
       ['Face pull na polia com corda', 'ombro', 'deltPost'],
       ['Cadeira flexora', 'posterior', 'posterior'],
       ['Barra fixa pronada', 'costas', 'dorsal'],
+      ['Remada invertida na barra', 'costas', 'dorsal'],
+      ['Rosca invertida com barra W', 'antebraco', 'antebraco'],
+      ['Supino fechado com barra', 'triceps', 'triceps'],
+      ['Flexão diamante', 'triceps', 'triceps'],
+      ['Abdominal oblíquo no chão', 'core', 'obliquo'],
     ];
     for (const [name, muscle, alvo] of cases) {
       const k = movementFor(name, muscle)!;
