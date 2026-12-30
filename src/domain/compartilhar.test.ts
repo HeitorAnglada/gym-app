@@ -34,6 +34,12 @@ describe('código da ficha', () => {
     assert.equal(exerciseNumber('supino-reto-barra'), 49225);
   });
 
+  test('link gerado quando o catálogo tinha 108 exercícios continua abrindo', () => {
+    const old = decodeProgram('AEDEC3TUNFTWCAABAFAQABYCYBEQGCAMABNAD5VOIBJAGCAMABNAAZ6C');
+    assert.equal(old.name, 'Antiga');
+    assert.deepEqual(old.routines[0].slots.map((x) => [x.main, ...x.subs]), [[{ key: 'supino-reto-barra' }, { key: 'flexao-braco' }], [{ key: 'prancha' }]]);
+  });
+
   test('acha o código na mensagem inteira, mesmo com o nome da ficha em maiúsculas', () => {
     const p = { ...program, name: 'HIPERTROFIAMAXIMATOTAL' };
     const code = encodeProgram(p);

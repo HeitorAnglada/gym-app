@@ -27,7 +27,7 @@ interface Pose {
 }
 
 type Prop =
-  | { kind: 'bar' | 'dumbbell' | 'pad' | 'wheel'; at: Joint; dx?: number; dy?: number; /** Halter visto de lado (cabo na horizontal). */ flat?: boolean }
+  | { kind: 'bar' | 'dumbbell' | 'pad' | 'wheel'; at: Joint; dx?: number; dy?: number; /** Halter visto de lado (cabo na horizontal). */ flat?: boolean; /** Barra de frente: quanto passa da mão, em px (padrão 22). */ reach?: number }
   | { kind: 'cable'; from: Pt; to: Joint }
   /** Braço da máquina, do eixo até a mão. */
   | { kind: 'lever'; from: Pt; to: Joint }
@@ -66,6 +66,12 @@ export interface Movement {
   leg?: Limb;
   /** Perna de trás com caminho próprio (afundo). */
   farLeg?: Limb;
+  /** Braço de trás com caminho próprio (prancha lateral). */
+  farArm?: Limb;
+  /** Tamanho do tronco nas poses a e b: menor quando ele inclina na direção de quem olha (terra sumô de frente). */
+  trunk?: [number, number];
+  /** Corpo deitado de lado, com o rosto virado para quem olha (prancha lateral). */
+  faceViewer?: boolean;
   /** Mão aberta apoiada no chão. */
   palm?: boolean;
   a: Pose;
@@ -75,6 +81,8 @@ export interface Movement {
   period?: number;
   /** Pose fixa do braço/perna de trás (ou esquerdo), quando não acompanha o da frente (serrote). */
   far?: Partial<Pose>;
+  /** Onde a perna/braço de trás termina (pose b), quando também se mexe por conta própria (bicicleta). */
+  farB?: Partial<Pose>;
   /** Pose do músculo contraído (fim da subida). Padrão: b. */
   peak?: 'a' | 'b';
   /** Vista de frente, mas mostrando as costas (barra fixa, puxada). */
@@ -85,13 +93,13 @@ export interface Movement {
 
 export type MuscleId =
   | 'peitoral' | 'peitoralSup' | 'deltAnt' | 'deltLat' | 'deltPost' | 'trapezio' | 'dorsal' | 'lombar'
-  | 'abdomen' | 'biceps' | 'triceps' | 'antebraco' | 'quadriceps' | 'posterior' | 'gluteo' | 'panturrilha';
+  | 'abdomen' | 'obliquo' | 'adutor' | 'biceps' | 'triceps' | 'antebraco' | 'quadriceps' | 'posterior' | 'gluteo' | 'panturrilha';
 
 export const MUSCLE_NAME: Record<MuscleId, string> = {
   peitoral: 'peitoral', peitoralSup: 'peitoral superior', deltAnt: 'ombro (frente)', deltLat: 'ombro (lateral)',
   deltPost: 'ombro (posterior)', trapezio: 'trapézio', dorsal: 'dorsal', lombar: 'lombar', abdomen: 'abdômen',
   biceps: 'bíceps', triceps: 'tríceps', antebraco: 'antebraço', quadriceps: 'quadríceps', posterior: 'posterior de coxa',
-  gluteo: 'glúteo', panturrilha: 'panturrilha',
+  gluteo: 'glúteo', panturrilha: 'panturrilha', obliquo: 'oblíquos', adutor: 'adutores',
 };
 
 /**
@@ -180,7 +188,7 @@ const FAR: Pt = [-3, -2];
 export function skeletonAt(m: Movement, t: number): Skeleton {
   const p = lerpPose(m.a, m.b, t);
   const hip: Pt = [100, 100];
-  const sh = add(step(hip, LEN.torso, p.torso), [0, -p.lift]);
+  const sh = add(step(hip, m.trunk ? lerp(m.trunk[0], m.trunk[1], t) : LEN.torso, p.torso), [0, -p.lift]);
   const head = step(sh, LEN.neck, p.torso);
   if (m.front) head[1] = sh[1] - LEN.neck;
 
@@ -196,7 +204,7 @@ export function skeletonAt(m: Movement, t: number): Skeleton {
     return { sh: s, el, ha, hip: h, kn, an, toe };
   };
   const near = side(1, p);
-  const farPose = { ...p, ...m.far };
+  const farPose = { ...p, ...(m.far && m.farB ? lerpPose({ ...m.a, ...m.far }, { ...m.b, ...m.farB }, t) : m.far) };
   let far = side(-1, farPose);
   if (!m.front) {
     const n = side(1, farPose);
@@ -227,7 +235,8 @@ export function skeletonAt(m: Movement, t: number): Skeleton {
   const same = (q: Pt) => q;
   place(n, m.arm, 'arm', same, false);
   place(n, m.leg, 'leg', same, false);
-  place(f, m.arm, 'arm', other, !!m.front);
+  if (m.farArm) place(f, m.farArm, 'arm', same, false);
+  else place(f, m.arm, 'arm', other, !!m.front);
   if (m.farLeg) place(f, m.farLeg, 'leg', same, false);
   else place(f, m.leg, 'leg', other, !!m.front);
   return { front: !!m.front, hip: mv(hip), sh: mv(sh), head: mv(head), near: n, far: f };
@@ -270,9 +279,10 @@ export function figureAt(m: Movement, t: number): Figure {
         const pts = at(pr.at).map((q) => add(q, [pr.dx ?? 0, pr.dy ?? 0]));
         if (m.front && pts.length === 2) {
           const [r, l] = pts;
-          props.bars.push([[l[0] - 22, l[1]], [r[0] + 22, r[1]]]);
+          const out = pr.reach ?? 22;
+          props.bars.push([[l[0] - out, l[1]], [r[0] + out, r[1]]]);
           // barra de polia (puxada) não tem anilha
-          if (!m.props?.some((q) => q.kind === 'cable')) props.plates.push([[l[0] - 12, l[1] - 9], [l[0] - 12, l[1] + 9]], [[r[0] + 12, r[1] - 9], [r[0] + 12, r[1] + 9]]);
+          if (!m.props?.some((q) => q.kind === 'cable')) props.plates.push([[l[0] - out + 10, l[1] - 9], [l[0] - out + 10, l[1] + 9]], [[r[0] + out - 10, r[1] - 9], [r[0] + out - 10, r[1] + 9]]);
         } else pts.forEach((q) => props.dots.push({ c: q, r: 6, kind: 'bar' }));
         break;
       }
@@ -823,6 +833,197 @@ export const MOVEMENTS = {
     arm: { end: [[98, 106], [100, 137]], bend: 1 },
     props: [...SEAT(82, 143), { kind: 'slab', from: [64, 136], to: [68, 80] }, { kind: 'lever', from: [152, 128], to: 'ha' }, { kind: 'line', from: [152, 128], to: [152, 172] }, { kind: 'pad', at: 'ha' }],
   },
+  adutora: {
+    // o contrário da abdução: começa aberta e fecha
+    front: true, anchor: 'hip', at: [100, 122],
+    a: { torso: -90, uarm: 75, farm: 100, thigh: 28, shin: 90 },
+    b: { torso: -90, uarm: 75, farm: 100, thigh: 78, shin: 90 },
+    leg: { mid: [[135, 136], [111, 140]], end: [[137, 167], [111, 170]] },
+    props: [...SEAT(100, 126), { kind: 'rect', x: 84, y: 60, w: 32, h: 66 }, { kind: 'pad', at: 'kn' }],
+  },
+  terraSumo: {
+    // pés bem abertos e mãos por dentro das pernas; o tronco inclina na direção de quem olha
+    front: true, anchor: 'hip', at: [100, 105], atB: [100, 132], trunk: [45, 30],
+    a: { ...STAND }, b: { ...STAND },
+    arm: { mid: [[113, 87], [112, 129]], end: [[111, 111], [110, 154]] },
+    leg: { mid: [[122, 137], [138, 136]], end: [[136, 170], [136, 170]] },
+    props: [{ kind: 'bar', at: 'ha', reach: 52 }],
+  },
+  agachamentoFrontal: {
+    // barra na frente dos ombros, cotovelos altos e tronco mais em pé
+    anchor: 'toe', at: [112, 172],
+    a: { ...STAND, uarm: 8, farm: -155 },
+    b: { torso: -66, uarm: 2, farm: -160, thigh: 12, shin: 115, foot: 0 },
+    props: [{ kind: 'bar', at: 'sh', dx: 9, dy: -5 }],
+  },
+  agachamentoHalteres: {
+    anchor: 'toe', at: [112, 172],
+    a: { ...STAND },
+    b: { torso: -52, uarm: 90, farm: 90, thigh: 12, shin: 115, foot: 0 },
+    props: [{ kind: 'dumbbell', at: 'ha' }],
+  },
+  agachamentoSemPeso: {
+    // braços sobem para a frente para equilibrar
+    anchor: 'toe', at: [112, 172],
+    a: { ...STAND },
+    b: { torso: -52, uarm: -5, farm: -5, thigh: 12, shin: 115, foot: 0 },
+  },
+  legPressHorizontal: {
+    anchor: 'hip', at: [66, 132],
+    a: { torso: -112, uarm: 80, farm: 20, thigh: 0, shin: 0, foot: -90 },
+    b: { torso: -112, uarm: 80, farm: 20, thigh: 0, shin: 0, foot: -90 },
+    leg: { end: [[101, 114], [131, 114]], bend: -1 },
+    props: [...SEAT(66, 143), { kind: 'slab', from: [47, 138], to: [28, 90] }, { kind: 'plate', at: 'an', angle: 90 }],
+  },
+  bulgaroSmith: {
+    anchor: 'hip', at: [100, 106], atB: [100, 134],
+    a: { ...STAND, uarm: 135, farm: -55 }, b: { ...STAND, uarm: 135, farm: -55 },
+    leg: { end: [[122, 172], [122, 172]], bend: -1 },
+    far: { foot: 172 },
+    farLeg: { end: [[60, 143], [60, 143]], bend: -1 },
+    props: [{ kind: 'line', from: [93, 24], to: [93, 172] }, { kind: 'rect', x: 34, y: 148, w: 36, h: 8 }, { kind: 'line', from: [52, 156], to: [52, 172] }, { kind: 'bar', at: 'sh', dx: -7, dy: 1 }],
+  },
+  subidaBanco: {
+    // o pé da frente fica no banco; o de trás sai do chão e chega ao lado dele
+    anchor: 'hip', at: [98, 106], atB: [120, 72],
+    a: { ...STAND, torso: -82 }, b: { ...STAND },
+    leg: { end: [[124, 140], [124, 140]], bend: -1 },
+    farLeg: { end: [[86, 170], [116, 139]], bend: -1 },
+    props: [{ kind: 'rect', x: 102, y: 144, w: 50, h: 8 }, { kind: 'line', from: [110, 152], to: [110, 172] }, { kind: 'line', from: [144, 152], to: [144, 172] }, { kind: 'dumbbell', at: 'ha' }],
+  },
+  afundoReverso: {
+    // o pé da frente não sai do lugar; o de trás dá o passo e volta
+    anchor: 'hip', at: [110, 103], atB: [98, 136],
+    a: { ...STAND }, b: { ...STAND },
+    leg: { end: [[118, 172], [118, 172]], bend: -1 },
+    far: { foot: 0 }, farB: { foot: 48 },
+    farLeg: { end: [[106, 170], [66, 162]], bend: -1 },
+    props: [{ kind: 'dumbbell', at: 'ha' }],
+  },
+  stiffUnilateral: {
+    // em pé numa perna só: a outra sobe atrás enquanto o tronco desce
+    anchor: 'toe', at: [112, 172],
+    a: { ...STAND },
+    b: { torso: -8, uarm: 90, farm: 90, thigh: 80, shin: 96, foot: 0 },
+    far: { thigh: 92, shin: 96, foot: 10 }, farB: { thigh: 172, shin: 176, foot: 95 },
+    props: [{ kind: 'dumbbell', at: 'ha' }],
+  },
+  ponteGluteo: {
+    // costas no chão: só o quadril sobe
+    anchor: 'sh', at: [50, 161],
+    a: { torso: 180, uarm: 0, farm: 0, thigh: 0, shin: 90, foot: 0 },
+    b: { torso: 156, uarm: 0, farm: 0, thigh: 0, shin: 90, foot: 0 },
+    arm: { end: [[101, 170], [101, 170]], bend: 1 },
+    leg: { end: [[128, 172], [128, 172]], bend: -1 },
+  },
+  extensaoLombar: {
+    // quadril apoiado e pés presos: o tronco desce e sobe até alinhar com as pernas
+    anchor: 'hip', at: [92, 96],
+    a: { torso: 50, uarm: 188, farm: 28, thigh: 135, shin: 135, foot: 45 },
+    b: { torso: -42, uarm: 96, farm: -64, thigh: 135, shin: 135, foot: 45 },
+    props: [{ kind: 'slab', from: [102, 114], to: [86, 130] }, { kind: 'line', from: [96, 124], to: [96, 172] }, { kind: 'line', from: [30, 144], to: [62, 172] }, { kind: 'pad', at: 'an', dx: -7, dy: -4 }],
+  },
+  superman: {
+    // de bruços: braços e pernas saem do chão juntos
+    anchor: 'hip', at: [94, 166],
+    a: { torso: 0, uarm: 0, farm: 0, thigh: 180, shin: 180, foot: 170 },
+    b: { torso: -17, uarm: -24, farm: -22, thigh: 194, shin: 196, foot: 190 },
+    period: 3.6,
+  },
+  remadaApoiada: {
+    // peito no banco inclinado: só os braços puxam
+    anchor: 'hip', at: [80, 109],
+    a: { torso: -45, uarm: 90, farm: 88, thigh: 120, shin: 110, foot: 20 },
+    b: { torso: -45, uarm: 172, farm: 92, thigh: 120, shin: 110, foot: 20 },
+    props: [{ kind: 'slab', from: [84, 128], to: [114, 98] }, { kind: 'line', from: [96, 118], to: [96, 172] }, { kind: 'dumbbell', at: 'ha' }],
+  },
+  remadaInvertida: {
+    // pendurado embaixo da barra, calcanhar no chão: o corpo sobe reto até o peito chegar nela
+    anchor: 'an', at: [166, 168],
+    a: { torso: 188, uarm: -90, farm: -90, thigh: 8, shin: 8, foot: -75 },
+    b: { torso: 204, uarm: 0, farm: -90, thigh: 24, shin: 24, foot: -60 },
+    arm: { end: [[62, 102], [62, 102]], bend: 1 },
+    props: [{ kind: 'line', from: [62, 60], to: [62, 172] }, { kind: 'bar', at: 'ha' }],
+  },
+  pullover: {
+    // deitado: o halter vem de trás da cabeça até em cima do peito, com o braço quase reto
+    ...LYING,
+    a: { torso: 180, uarm: 192, farm: 168, ...LYING_LEGS },
+    b: { torso: 180, uarm: 262, farm: 274, ...LYING_LEGS },
+    props: [BENCH, ...BENCH_LEGS, { kind: 'dumbbell', at: 'ha' }],
+  },
+  crossoverBaixo: {
+    // cabos vêm de baixo: as mãos sobem e se encontram na altura do peito
+    front: true, anchor: 'an', at: [null, 170],
+    a: { torso: -90, uarm: 60, farm: 50, ...FRONT_LEGS },
+    b: { torso: -90, uarm: 60, farm: 50, ...FRONT_LEGS },
+    arm: { mid: [[133, 74], [126, 74]], end: [[152, 91], [104, 58]] },
+    props: [{ kind: 'cable', from: [188, 164], to: 'ha' }, { kind: 'line', from: [192, 0], to: [192, 172] }, { kind: 'line', from: [8, 0], to: [8, 172] }],
+  },
+  crucifixoInvertidoPolia: {
+    // cabos cruzados na frente: a mão direita puxa o da esquerda
+    front: true, back: true, anchor: 'an', at: [null, 170],
+    a: { torso: -90, uarm: 0, farm: 0, ...FRONT_LEGS },
+    b: { torso: -90, uarm: 0, farm: 0, ...FRONT_LEGS },
+    arm: { mid: [[118, 60], [140, 56]], end: [[96, 56], [163, 55]] },
+    props: [{ kind: 'cable', from: [12, 40], to: 'ha' }, { kind: 'line', from: [192, 0], to: [192, 172] }, { kind: 'line', from: [8, 0], to: [8, 172] }],
+  },
+  desenvolvimentoArnold: {
+    // começa com os cotovelos fechados na frente e abre enquanto sobe
+    front: true, anchor: 'an', at: [null, 170],
+    a: { torso: -90, uarm: 86, farm: -98, ...FRONT_LEGS },
+    b: { torso: -90, uarm: -70, farm: -85, ...FRONT_LEGS },
+    props: [{ kind: 'dumbbell', at: 'ha', flat: true }],
+  },
+  flexaoInclinada: {
+    // mãos no banco, pés no chão
+    palm: true, anchor: 'toe', at: [30, 173],
+    a: { torso: -23, uarm: 90, farm: 90, thigh: 157, shin: 157, foot: 120 },
+    b: { torso: -38, uarm: 90, farm: 90, thigh: 142, shin: 142, foot: 120 },
+    arm: { end: [[142, 131], [142, 131]], bend: 1 },
+    props: [{ kind: 'rect', x: 124, y: 135, w: 48, h: 8 }, { kind: 'line', from: [132, 143], to: [132, 172] }, { kind: 'line', from: [164, 143], to: [164, 172] }],
+  },
+  flexaoDeclinada: {
+    // pés no banco, mãos no chão
+    palm: true, anchor: 'toe', at: [32, 138],
+    a: { torso: 14, uarm: 90, farm: 90, thigh: 194, shin: 194, foot: 120 },
+    b: { torso: 0, uarm: 90, farm: 90, thigh: 180, shin: 180, foot: 120 },
+    arm: { end: [[149, 172], [149, 172]], bend: 1 },
+    props: [{ kind: 'rect', x: 12, y: 141, w: 48, h: 8 }, { kind: 'line', from: [20, 149], to: [20, 172] }, { kind: 'line', from: [52, 149], to: [52, 172] }],
+  },
+  elevacaoPernasBarra: {
+    anchor: 'ha', at: [92, 3],
+    a: { torso: -90, uarm: -90, farm: -90, thigh: 86, shin: 104, foot: 40 },
+    b: { torso: -96, uarm: -88, farm: -88, thigh: -4, shin: 4, foot: -40 },
+    props: [{ kind: 'line', from: [58, 2], to: [126, 2] }, { kind: 'line', from: [58, 2], to: [58, 172] }],
+  },
+  pranchaLateral: {
+    // apoiado num antebraço só, corpo reto e de frente para quem olha
+    faceViewer: true, anchor: 'an', at: [34, 163],
+    a: { torso: -16, uarm: 90, farm: 0, thigh: 164, shin: 164, foot: 70 },
+    b: { torso: -16, uarm: 90, farm: 0, thigh: 164, shin: 164, foot: 70 },
+    arm: { mid: [[145, 162], [145, 162]], end: [[163, 170], [163, 170]] },
+    farArm: { end: [[142, 82], [142, 82]], bend: 1 },
+    period: 3,
+  },
+  abdominalBicicleta: {
+    // um joelho vem enquanto a outra perna estica, sem encostar no chão
+    anchor: 'hip', at: [106, 164],
+    a: { torso: 208, uarm: -82, farm: 132, thigh: -112, shin: 2, foot: -40 },
+    b: { torso: 212, uarm: -78, farm: 136, thigh: -18, shin: -14, foot: -60 },
+    far: { thigh: -18, shin: -14, foot: -60 }, farB: { thigh: -112, shin: 2, foot: -40 },
+    period: 2.4,
+  },
+  escalador: {
+    // posição de flexão: os joelhos vêm para o peito, um de cada vez
+    palm: true, anchor: 'sh', at: [144, 122],
+    a: { torso: -20, uarm: 90, farm: 90, thigh: 160, shin: 160, foot: 120 },
+    b: { torso: -20, uarm: 90, farm: 90, thigh: 160, shin: 160, foot: 120 },
+    arm: { end: [[146, 172], [146, 172]], bend: 1 },
+    leg: { end: [[36, 162], [92, 153]], bend: -1 },
+    farLeg: { end: [[92, 153], [36, 162]], bend: -1 },
+    period: 1.6,
+  },
 } satisfies Record<string, Movement>;
 
 export type MovementName = keyof typeof MOVEMENTS;
@@ -900,10 +1101,36 @@ export const WORK: Record<MovementName, Work> = {
   sissy: w(['quadriceps']),
   abdominalMaquina: w(['abdomen']),
   dipsMaquina: w(['triceps'], ['peitoral', 'deltAnt']),
+  adutora: w(['adutor']),
+  terraSumo: w(['gluteo', 'quadriceps', 'adutor'], ['posterior', 'lombar']),
+  agachamentoFrontal: w(['quadriceps'], ['gluteo', 'abdomen']),
+  agachamentoHalteres: w(['quadriceps', 'gluteo'], ['posterior']),
+  agachamentoSemPeso: w(['quadriceps', 'gluteo'], ['posterior']),
+  legPressHorizontal: w(['quadriceps', 'gluteo'], ['posterior']),
+  bulgaroSmith: w(['quadriceps', 'gluteo'], ['posterior']),
+  subidaBanco: w(['quadriceps', 'gluteo'], ['posterior']),
+  afundoReverso: w(['quadriceps', 'gluteo'], ['posterior']),
+  stiffUnilateral: w(['posterior'], ['gluteo', 'lombar']),
+  ponteGluteo: w(['gluteo'], ['posterior']),
+  extensaoLombar: w(['lombar'], ['gluteo', 'posterior']),
+  superman: w(['lombar'], ['gluteo', 'deltPost']),
+  remadaApoiada: w(['dorsal'], ['trapezio', 'deltPost', 'biceps']),
+  remadaInvertida: w(['dorsal'], ['trapezio', 'deltPost', 'biceps']),
+  pullover: w(['dorsal'], ['peitoral', 'triceps']),
+  crossoverBaixo: w(['peitoralSup'], ['deltAnt']),
+  crucifixoInvertidoPolia: w(['deltPost'], ['trapezio']),
+  desenvolvimentoArnold: w(['deltAnt', 'deltLat'], ['triceps', 'trapezio']),
+  flexaoInclinada: w(['peitoral'], ['triceps', 'deltAnt', 'abdomen']),
+  flexaoDeclinada: w(['peitoralSup'], ['triceps', 'deltAnt', 'abdomen']),
+  elevacaoPernasBarra: w(['abdomen'], ['antebraco']),
+  pranchaLateral: w(['obliquo'], ['abdomen', 'gluteo']),
+  abdominalBicicleta: w(['abdomen', 'obliquo']),
+  escalador: w(['abdomen'], ['deltAnt', 'quadriceps']),
 };
 
 /** Movimentos em que o músculo contrai na pose a (descer é a parte fácil). */
-const PEAK_A: MovementName[] = ['paralelas', 'terra', 'terraConvencional', 'goodMorning', 'agachamento', 'goblet', 'afundo', 'bulgaro', 'hack', 'sissy'];
+const PEAK_A: MovementName[] = ['paralelas', 'terra', 'terraConvencional', 'goodMorning', 'agachamento', 'goblet', 'afundo', 'bulgaro', 'hack', 'sissy',
+  'terraSumo', 'agachamentoFrontal', 'agachamentoHalteres', 'agachamentoSemPeso', 'bulgaroSmith', 'afundoReverso', 'stiffUnilateral'];
 /** De frente, mas o que trabalha está nas costas: mostra o corpo de costas. */
 const FROM_BACK: MovementName[] = ['puxada', 'barraFixa'];
 
@@ -954,19 +1181,25 @@ export function variantFor(key: MovementName, name: string): Movement {
   const n = strip(name);
   const base: Movement = MOVEMENTS[key];
   let props = base.props;
-  if (/halter/.test(n) && ['supino', 'supinoInclinado', 'supinoDeclinado', 'remada', 'terra', 'tricepsTesta'].includes(key)) {
+  if (/halter/.test(n) && ['supino', 'supinoInclinado', 'supinoDeclinado', 'remada', 'terra', 'terraConvencional', 'tricepsTesta', 'elevacaoPelvica', 'remadaAlta'].includes(key)) {
     props = props?.map((p) => (p.kind === 'bar' ? { ...p, kind: 'dumbbell' as const } : p));
   }
-  if (/barra|militar/.test(n) && ['rosca', 'desenvolvimento'].includes(key)) {
+  if (/barra|militar/.test(n) && ['rosca', 'desenvolvimento', 'encolhimento'].includes(key)) {
     props = props?.map((p) => (p.kind === 'dumbbell' ? { ...p, kind: 'bar' as const } : p));
   }
   if (key === 'supinoInclinado' && /maquina/.test(n)) props = props?.map((p) => (p.kind === 'bar' ? { ...p, kind: 'pad' as const } : p));
   if (key === 'desenvolvimentoSentado' && /smith/.test(n)) props = props?.map((p) => (p.kind === 'pad' ? { ...p, kind: 'bar' as const } : p));
   // rosca no cabo: o peso puxa da polia baixa, não do halter
   if (key === 'rosca' && /cabo|polia/.test(n)) props = [{ kind: 'cable', from: [165, 166], to: 'ha' }];
+  if (key === 'tricepsCoice' && /halter/.test(n)) props = [{ kind: 'dumbbell', at: 'ha' }];
+  if (key === 'elevacaoPelvica' && /maquina/.test(n)) props = props?.map((p) => (p.kind === 'bar' ? { ...p, kind: 'pad' as const } : p));
+  if (/sem peso|peso do corpo/.test(n) && ['afundo', 'afundoReverso', 'panturrilha', 'subidaBanco', 'stiffUnilateral'].includes(key)) props = props?.filter((p) => p.kind !== 'dumbbell');
   let muscles = base.muscles;
-  if (/martelo|invertida/.test(n)) muscles = w(['biceps', 'antebraco'], []);
+  if (/martelo|rosca.*invertida|zottman/.test(n)) muscles = w(['biceps', 'antebraco'], []);
   else if (/inclinad/.test(n) && key === 'crossover') muscles = w(['peitoralSup'], ['deltAnt']);
+  else if (/supino.*fechad/.test(n)) muscles = w(['triceps'], ['peitoral', 'deltAnt']);
+  else if (/flexao.*diamante/.test(n)) muscles = w(['triceps'], ['peitoral', 'deltAnt', 'abdomen']);
+  else if (/abdominal.*obliquo/.test(n)) muscles = w(['obliquo'], ['abdomen']);
   else if (/stiff/.test(n)) muscles = w(['posterior'], ['gluteo', 'lombar']);
   else if (/supinada|chin/.test(n)) muscles = w(['dorsal', 'biceps'], ['trapezio']);
   return props === base.props && muscles === base.muscles ? base : { ...base, props, muscles };
@@ -976,6 +1209,11 @@ const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 
 /** Palavras do nome → movimento. A ordem importa: o primeiro que bate vence. */
 const BY_NAME: [RegExp, MovementName][] = [
+  [/prancha.*lateral/, 'pranchaLateral'],
+  [/escalador|mountain climber/, 'escalador'],
+  [/superman/, 'superman'],
+  [/abdominal.*bicicleta/, 'abdominalBicicleta'],
+  [/elevacao de pernas.*barra/, 'elevacaoPernasBarra'],
   [/prancha/, 'prancha'],
   [/abdominal.*(roda|rolinho)|ab wheel/, 'abdominalRoda'],
   [/abdominal.*infra|infra.*abdominal|elevacao de pernas/, 'abdominalInfra'],
@@ -986,23 +1224,37 @@ const BY_NAME: [RegExp, MovementName][] = [
   [/(panturrilha|gemeo).*sentad/, 'panturrilhaSentado'],
   [/(panturrilha|gemeo).*(smith|maquina|barra)/, 'panturrilhaBarra'],
   [/panturrilha|gemeo/, 'panturrilha'],
+  [/aducao|adutora/, 'adutora'],
   [/abducao|abdutora/, 'abducao'],
   [/coice.*(gluteo)|gluteo.*(coice|polia|cabo)/, 'coiceGluteo'],
+  [/ponte.*gluteo/, 'ponteGluteo'],
   [/pelvica|hip thrust/, 'elevacaoPelvica'],
-  [/flexao de braco|flexao braco/, 'flexao'],
+  [/flexao.*inclinad/, 'flexaoInclinada'],
+  [/flexao.*declinad/, 'flexaoDeclinada'],
+  [/flexao de braco|flexao braco|flexao.*diamante/, 'flexao'],
+  [/extensao lombar|hiperextensao|banco romano/, 'extensaoLombar'],
   [/nordica/, 'nordica'],
   [/flexora.*(em pe|vertical)/, 'flexoraEmPe'],
   [/mesa flexora|flexora deitad/, 'mesaFlexora'],
   [/flexora|leg curl/, 'flexora'],
   [/extensora/, 'extensora'],
+  [/leg press.*horizontal/, 'legPressHorizontal'],
   [/leg press/, 'legPress'],
+  [/bulgaro.*smith/, 'bulgaroSmith'],
   [/bulgaro/, 'bulgaro'],
+  [/step ?-?up|subida no banco/, 'subidaBanco'],
+  [/(passada|afundo|avanco).*(revers|atras)/, 'afundoReverso'],
   [/passada|afundo|avanco/, 'afundo'],
   [/goblet/, 'goblet'],
   [/hack/, 'hack'],
   [/sissy/, 'sissy'],
+  [/agachamento.*frontal|front squat/, 'agachamentoFrontal'],
+  [/agachamento.*halter/, 'agachamentoHalteres'],
+  [/agachamento.*(sem peso|peso do corpo)/, 'agachamentoSemPeso'],
   [/agachamento|squat|hack/, 'agachamento'],
   [/good morning/, 'goodMorning'],
+  [/terra.*sumo/, 'terraSumo'],
+  [/(stiff|rdl|terra).*unilateral/, 'stiffUnilateral'],
   [/levantamento terra(?!.*romeno)/, 'terraConvencional'],
   [/terra|rdl|stiff/, 'terra'],
   [/testa.*inclinad/, 'tricepsTestaInclinado'],
@@ -1021,8 +1273,10 @@ const BY_NAME: [RegExp, MovementName][] = [
   [/triceps/, 'tricepsPolia'],
   [/rosca/, 'rosca'],
   [/crucifixo invertido.*(peck|maquina|voador)/, 'peckInvertido'],
+  [/crucifixo invertido.*(polia|cabo)/, 'crucifixoInvertidoPolia'],
   [/crucifixo invertido/, 'crucifixoInvertido'],
   [/face pull|posterior de ombro/, 'facePull'],
+  [/crossover.*baixa/, 'crossoverBaixo'],
   [/crossover/, 'crossover'],
   [/peck deck|voador|crucifixo.*maquina/, 'crucifixo'],
   [/crucifixo.*inclinad/, 'crucifixoInclinado'],
@@ -1033,14 +1287,18 @@ const BY_NAME: [RegExp, MovementName][] = [
   [/supino/, 'supino'],
   [/elevacao lateral/, 'elevacaoLateral'],
   [/elevacao frontal/, 'elevacaoFrontal'],
+  [/arnold/, 'desenvolvimentoArnold'],
   [/desenvolvimento.*(maquina|smith)/, 'desenvolvimentoSentado'],
   [/desenvolvimento|militar/, 'desenvolvimento'],
   [/encolhimento/, 'encolhimento'],
+  [/remada invertida/, 'remadaInvertida'],
+  [/remada.*apoiad/, 'remadaApoiada'],
   [/remada alta/, 'remadaAlta'],
   [/remada baixa|remada sentada/, 'remadaSentada'],
   [/remada.*(articulada|maquina)/, 'remadaMaquina'],
   [/serrote|unilateral/, 'remadaUnilateral'],
   [/remada|cavalinho/, 'remada'],
+  [/pullover(?!.*(polia|cabo|maquina|corda))/, 'pullover'],
   [/braco reto|pullover/, 'pulldownBracoReto'],
   [/barra fixa|graviton|pull ?up|chin ?up/, 'barraFixa'],
   [/puxada|pulldown/, 'puxada'],

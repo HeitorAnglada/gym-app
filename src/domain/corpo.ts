@@ -192,11 +192,11 @@ function shoe(k: Skeleton, s: Side): { body: string; sole: string } {
 }
 
 /** Cabeça com perfil de rosto (de lado), cabelo e orelha. */
-function headShapes(k: Skeleton, back: boolean): { head: string; hair: string; ear?: string } {
+function headShapes(k: Skeleton, back: boolean, facing: boolean): { head: string; hair: string; ear?: string } {
   const up = k.front ? ([0, -1] as Pt) : unit(sub(k.head, k.sh));
   const n: Pt = k.front ? [1, 0] : rotCW(up);
   const q = (y: number, x: number) => plus(k.head, plus(mul(up, y), mul(n, x)));
-  if (k.front) {
+  if (facing) {
     return {
       head: smooth([q(-11, -3), q(-11, 3), q(-5, 7.6), q(3, 8.6), q(9.5, 5), q(9.5, -5), q(3, -8.6), q(-5, -7.6)]),
       hair: back
@@ -219,6 +219,8 @@ type Belly = [Seg, number, number, number, number, number, number];
 type View = 'side' | 'front' | 'back';
 
 const SIDE_MAP: Partial<Record<MuscleId, Belly[]>> = {
+  obliquo: [['torso', 0.06, 0.52, 0, 0.5, 4, 4]],
+  adutor: [['thigh', 0.02, 0.6, 0, 0, 3.5, 3.5]],
   peitoral: [['torso', 0.55, 0.97, 7, 7.5, 6, 4]],
   peitoralSup: [['torso', 0.75, 0.99, 7, 7, 5, 3]],
   abdomen: [['torso', 0.04, 0.56, 4, 4.5, 3.8, 2.5]],
@@ -238,6 +240,8 @@ const SIDE_MAP: Partial<Record<MuscleId, Belly[]>> = {
 };
 
 const FRONT_MAP: Partial<Record<MuscleId, Belly[]>> = {
+  obliquo: [['torso', 0.08, 0.52, 8, 9, 2.5, 2.5]],
+  adutor: [['thigh', 0.04, 0.75, -3.5, -3, 2, 4]],
   peitoral: [['torso', 0.8, 0.78, 1.5, 14, 4.5, 7.5]],
   peitoralSup: [['torso', 0.88, 0.86, 1.5, 14, 3.5, 4.5]],
   abdomen: [['torso', 0.06, 0.6, 4, 4.5, 3.5, 3.5]],
@@ -359,7 +363,7 @@ export function sceneAt(m: Movement, t: number, opts: SceneOpts): Shape[] {
   };
   const waist = outline(torsoFrame(k), k.front ? TORSO_FRONT : TORSO_SIDE, -0.2, 0.2);
   const face = () => {
-    const h = headShapes(k, view === 'back');
+    const h = headShapes(k, view === 'back', k.front || !!m.faceViewer);
     solid([capsule(k.sh, plus(k.sh, mul(sub(k.head, k.sh), 0.8)), 5.4, 4.8), h.head], PAL.body);
     out.push({ d: h.hair, fill: PAL.hair });
     if (h.ear) out.push({ d: h.ear, fill: PAL.bodyHi });
