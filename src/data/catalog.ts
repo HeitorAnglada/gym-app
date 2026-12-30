@@ -173,6 +173,7 @@ export const CATALOG: CatalogExercise[] = [
   e('panturrilha-maquina-em-pe', 'Panturrilha na máquina em pé', 'panturrilha', 'maquina'),
   e('panturrilha-sentado', 'Panturrilha sentado', 'panturrilha', 'maquina'),
   e('panturrilha-unilateral', 'Panturrilha unilateral com halter', 'panturrilha', 'halteres'),
+  e('panturrilha-halteres', 'Panturrilha em pé com halteres', 'panturrilha', 'halteres'),
   e('panturrilha-em-pe', 'Panturrilha em pé sem peso', 'panturrilha', 'peso_corporal'),
   // Core
   e('abdominal-crunch-polia', 'Abdominal crunch na polia', 'core', 'polia'),
