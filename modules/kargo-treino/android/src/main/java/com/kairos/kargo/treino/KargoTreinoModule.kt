@@ -19,6 +19,7 @@ class KargoTreinoModule : Module() {
     /** Devolve false se o Android não deixou ligar agora (app em segundo plano). */
     AsyncFunction("show") { json: String ->
       LiveState.save(context, json)
+      Relogio.sync(context, LiveState.load(context))
       val running = TreinoService.running
       if (running != null) {
         running.update()
@@ -34,9 +35,15 @@ class KargoTreinoModule : Module() {
 
     AsyncFunction("hide") {
       LiveState.clear(context)
+      Relogio.sync(context, null)
       // Pelo próprio serviço: pará-lo de fora antes do startForeground derruba o app.
       TreinoService.running?.update()
       Unit
+    }.runOnQueue(Queues.MAIN)
+
+    /** A tela viu o descanso chegar ao alvo: avisa já, sem esperar o alarme. */
+    AsyncFunction("restOver") {
+      Relogio.restOver(context)
     }.runOnQueue(Queues.MAIN)
   }
 }

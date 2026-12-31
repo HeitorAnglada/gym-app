@@ -5,7 +5,7 @@ import { liveState, runLiveAction, type LiveAction } from '../db/aoVivo.ts';
 import { DATABASE_NAME } from '../db/index.ts';
 import { getSettings } from '../db/settings.ts';
 import { loadWorkout, type WorkoutData } from '../db/workout.ts';
-import { cancelRestEnd, scheduleRestEnd, setupAlerts, showOngoing } from './alerts.ts';
+import { cancelRestEnd, restChannel, scheduleRestEnd, setupAlerts, showOngoing } from './alerts.ts';
 import { liveNative, liveOrder } from './aoVivoNative.ts';
 
 export const LIVE_TASK = 'kargo-treino';
@@ -29,8 +29,11 @@ export async function syncLive(db: SQLiteDatabase, data: WorkoutData): Promise<v
       return;
     }
     const order = ++liveOrder.last;
-    const { autoFinishHours } = await getSettings(db);
+    const { autoFinishHours, watch, sound, vibrate } = await getSettings(db);
+    // o aviso do relógio usa os canais criados aqui
+    if (watch) await setupAlerts();
     const state = await liveState(db, data, autoFinishHours);
+    state.watch = watch ? { alertChannel: sound || vibrate ? restChannel(sound, vibrate) : null } : null;
     if (order === liveOrder.last) await liveNative.show(JSON.stringify(state));
   } catch {
     // a notificação é um extra: o treino segue sem ela
@@ -64,10 +67,10 @@ async function run(action: LiveAction) {
   const { alert } = result;
   if (alert === null) await cancelRestEnd();
   else if (alert) {
-    const { sound, vibrate } = await getSettings(db);
+    const { sound, vibrate, watch } = await getSettings(db);
     if (sound || vibrate) {
       await setupAlerts();
-      await scheduleRestEnd(alert.left, alert.target, alert.nextName, { sound, vibrate });
+      await scheduleRestEnd(alert.left, alert.target, alert.nextName, { sound, vibrate, watch });
     }
   }
 }

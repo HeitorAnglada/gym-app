@@ -24,6 +24,8 @@ export interface LiveState {
   targetSec: number | null;
   actions: { id: LiveAction; title: string; hideWhenOver?: boolean }[];
   expiresAt: number;
+  /** Quem preenche é syncLive (src/ui/aoVivo.ts), pelos ajustes. Sem ele, nada vai para o relógio. */
+  watch?: { alertChannel: string | null } | null;
 }
 
 /** Sem finalização automática (0 h), a notificação de um treino esquecido ainda some um dia. */

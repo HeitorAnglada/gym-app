@@ -13,7 +13,7 @@ const ONGOING_ID = 'kargo-treino';
 const REST_ID = 'kargo-descanso';
 let configured = false;
 
-const channelFor = (sound: boolean, vibrate: boolean) => `descanso-${sound ? 's' : 'x'}${vibrate ? 'v' : 'x'}`;
+export const restChannel = (sound: boolean, vibrate: boolean) => `descanso-${sound ? 's' : 'x'}${vibrate ? 'v' : 'x'}`;
 
 export async function setupAlerts() {
   if (configured) return;
@@ -24,7 +24,7 @@ export async function setupAlerts() {
   if (Platform.OS !== 'android') return;
   for (const sound of [true, false]) {
     for (const vibrate of [true, false]) {
-      await Notifications.setNotificationChannelAsync(channelFor(sound, vibrate), {
+      await Notifications.setNotificationChannelAsync(restChannel(sound, vibrate), {
         name: `Fim do descanso${sound ? ' com som' : ''}${vibrate ? ' e vibração' : ''}`,
         importance: Notifications.AndroidImportance.HIGH,
         sound: sound ? 'default' : null,
@@ -48,7 +48,10 @@ export async function askPermission(): Promise<boolean> {
   return asked.granted;
 }
 
-type AlertOpts = { sound: boolean; vibrate: boolean };
+type AlertOpts = { sound: boolean; vibrate: boolean; watch: boolean };
+
+/** Com o relógio ligado, quem avisa o fim do descanso é o módulo nativo (Relogio.kt), com botão. */
+const watchAlerts = (opts: AlertOpts) => (opts.watch ? liveNative : null);
 
 function restContent(targetSec: number, nextName: string, opts: AlertOpts): Notifications.NotificationContentInput {
   return {
@@ -62,11 +65,11 @@ function restContent(targetSec: number, nextName: string, opts: AlertOpts): Noti
 /** Agenda o aviso de fim do descanso (cobre o app fechado ou a tela apagada). Cancela o anterior. */
 export async function scheduleRestEnd(afterSeconds: number, targetSec: number, nextName: string, opts: AlertOpts) {
   await cancelRestEnd();
-  if (afterSeconds <= 0) return;
+  if (afterSeconds <= 0 || watchAlerts(opts)) return;
   await Notifications.scheduleNotificationAsync({
     identifier: REST_ID,
     content: restContent(targetSec, nextName, opts),
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(afterSeconds)), channelId: channelFor(opts.sound, opts.vibrate) },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(afterSeconds)), channelId: restChannel(opts.sound, opts.vibrate) },
   }).catch(() => {});
 }
 
@@ -75,6 +78,11 @@ export async function scheduleRestEnd(afterSeconds: number, targetSec: number, n
  * alarme exato, o aviso agendado pode chegar bem depois do alvo. Se ele já apareceu, não repete.
  */
 export async function restEndNow(targetSec: number, nextName: string, opts: AlertOpts) {
+  const watch = watchAlerts(opts);
+  if (watch) {
+    await watch.restOver().catch(() => {});
+    return;
+  }
   const shown = await Notifications.getPresentedNotificationsAsync().catch(() => []);
   if (shown.some((n) => n.request.identifier === REST_ID)) return;
   await Notifications.cancelScheduledNotificationAsync(REST_ID).catch(() => {});
@@ -82,7 +90,7 @@ export async function restEndNow(targetSec: number, nextName: string, opts: Aler
     await Notifications.scheduleNotificationAsync({
       identifier: REST_ID,
       content: restContent(targetSec, nextName, opts),
-      trigger: Platform.OS === 'android' ? { channelId: channelFor(opts.sound, opts.vibrate) } : null,
+      trigger: Platform.OS === 'android' ? { channelId: restChannel(opts.sound, opts.vibrate) } : null,
     });
   } catch {
     if (opts.vibrate) buzz();

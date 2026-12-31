@@ -14,5 +14,8 @@
     <service
       android:name=".TreinoActionService"
       android:exported="false" />
+    <receiver
+      android:name=".FimDoDescansoReceiver"
+      android:exported="false" />
   </application>
 </manifest>

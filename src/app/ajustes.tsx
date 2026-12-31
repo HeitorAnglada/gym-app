@@ -11,7 +11,8 @@ import { exportBackup, importBackup } from '../db/index.ts';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../db/settings.ts';
 import { dayMonth } from '../domain/dates.ts';
 import { playerNames } from '../domain/musica.ts';
-import { allowExactAlarm, clearOngoing, exactAlarmAllowed } from '../ui/alerts.ts';
+import { allowExactAlarm, cancelRestEnd, clearOngoing, exactAlarmAllowed } from '../ui/alerts.ts';
+import { liveNative } from '../ui/aoVivoNative.ts';
 import { BigButton, Card, Chips, Label, LinkText, Muted, ScreenTitle, Toggle, s } from '../ui/components.tsx';
 import { MusicAccessSheet } from '../ui/MusicBar.tsx';
 import { music, useMusic } from '../ui/musica.ts';
@@ -107,6 +108,20 @@ export default function Ajustes() {
         <Toggle label="Som no fim do descanso" value={settings.sound} onChange={(v) => change('sound', v)} />
         {Platform.OS === 'android' && !exactAlarm && (
           <Row title="Aviso do descanso na hora exata" detail="liberar no Android" onPress={async () => setExactAlarm(await allowExactAlarm())} />
+        )}
+        {liveNative && (
+          <>
+            <Toggle
+              label="Treino no relógio"
+              value={settings.watch}
+              onChange={(v) => {
+                // um descanso já em andamento avisaria duas vezes
+                if (v) cancelRestEnd();
+                change('watch', v);
+              }}
+            />
+            <Muted>Para Galaxy Watch e outros com Wear OS: mostra a série e o descanso no pulso, com os botões. O celular ganha uma notificação a mais.</Muted>
+          </>
         )}
         <Row
           title="Finalizar treino parado após"
