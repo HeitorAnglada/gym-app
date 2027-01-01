@@ -32,10 +32,6 @@ jobs:
         working-directory: wear
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Mostrar as telas no log
-        if: always()
-        run: for f in wear/build/telas/*.png; do echo "TELA $(basename $f) $(base64 -w0 $f)"; done
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
