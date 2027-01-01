@@ -102,6 +102,14 @@ export async function cancelRestEnd() {
   await Notifications.dismissNotificationAsync(REST_ID).catch(() => {});
 }
 
+/** Manda duas notificações de teste para o relógio em 10 s. false = sem permissão para notificar. */
+export async function testWatch(): Promise<boolean> {
+  await setupAlerts();
+  if (!(await askPermission())) return false;
+  await liveNative?.testWatch(restChannel(true, true));
+  return true;
+}
+
 /** Android 12+: sem alarme exato liberado, o aviso agendado do descanso pode atrasar. */
 export async function exactAlarmAllowed(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;

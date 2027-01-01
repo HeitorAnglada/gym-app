@@ -11,7 +11,7 @@ import { exportBackup, importBackup } from '../db/index.ts';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../db/settings.ts';
 import { dayMonth } from '../domain/dates.ts';
 import { playerNames } from '../domain/musica.ts';
-import { allowExactAlarm, cancelRestEnd, clearOngoing, exactAlarmAllowed } from '../ui/alerts.ts';
+import { allowExactAlarm, cancelRestEnd, clearOngoing, exactAlarmAllowed, testWatch } from '../ui/alerts.ts';
 import { liveNative } from '../ui/aoVivoNative.ts';
 import { BigButton, Card, Chips, Label, LinkText, Muted, ScreenTitle, Toggle, s } from '../ui/components.tsx';
 import { MusicAccessSheet } from '../ui/MusicBar.tsx';
@@ -27,6 +27,15 @@ export default function Ajustes() {
   const [exactAlarm, setExactAlarm] = useState(true);
   const player = useMusic();
   const [connecting, setConnecting] = useState(false);
+  const [watchTest, setWatchTest] = useState<string | null>(null);
+
+  async function onTestWatch() {
+    try {
+      setWatchTest((await testWatch()) ? 'Bloqueie o celular agora. Em 10 segundos chegam dois avisos: "Teste 1" e "Teste 2".' : 'O kargo está sem permissão para notificar. Libere nas configurações do Android.');
+    } catch {
+      setWatchTest('Não consegui mandar o teste.');
+    }
+  }
 
   useEffect(() => {
     getSettings(db).then(setSettings);
@@ -121,6 +130,8 @@ export default function Ajustes() {
               }}
             />
             <Muted>Para Galaxy Watch e outros com Wear OS: mostra a série e o descanso no pulso, com os botões. O celular ganha uma notificação a mais.</Muted>
+            {settings.watch && <Row title="Testar no relógio" detail="enviar" onPress={onTestWatch} />}
+            {settings.watch && watchTest && <Muted>{watchTest}</Muted>}
           </>
         )}
         <Row

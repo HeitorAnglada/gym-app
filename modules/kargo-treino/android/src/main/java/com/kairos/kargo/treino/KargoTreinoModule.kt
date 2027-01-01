@@ -45,5 +45,10 @@ class KargoTreinoModule : Module() {
     AsyncFunction("restOver") {
       Relogio.restOver(context)
     }.runOnQueue(Queues.MAIN)
+
+    /** Duas notificações de teste em 10 s. O canal do aviso já precisa existir. */
+    AsyncFunction("testWatch") { alertChannel: String ->
+      Relogio.scheduleTest(context, alertChannel)
+    }.runOnQueue(Queues.MAIN)
   }
 }

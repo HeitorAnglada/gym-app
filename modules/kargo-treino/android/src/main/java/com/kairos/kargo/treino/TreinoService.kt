@@ -34,6 +34,7 @@ internal val ORANGE = Color.parseColor("#FF8A3D")
 class TreinoService : Service() {
   private val main = Handler(Looper.getMainLooper())
   private val tick = Runnable { refresh() }
+  private val toWatch = Runnable { if (!interactive()) Relogio.screenOff(this, state) }
   private var state: LiveState? = null
 
   /** A pessoa arrastou a notificação para fora: só volta quando o treino andar. */
@@ -48,6 +49,9 @@ class TreinoService : Service() {
         main.removeCallbacks(tick)
       } else {
         refresh()
+        main.removeCallbacks(toWatch)
+        // um instante depois, para o relógio já ver o celular fora de uso
+        if (intent.action == Intent.ACTION_SCREEN_OFF) main.postDelayed(toWatch, 1500)
       }
     }
   }
@@ -85,6 +89,7 @@ class TreinoService : Service() {
   override fun onDestroy() {
     running = null
     main.removeCallbacks(tick)
+    main.removeCallbacks(toWatch)
     unregisterReceiver(receiver)
     super.onDestroy()
   }
