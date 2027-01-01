@@ -69,6 +69,7 @@ private class Medida(val lado: Dp) {
   val botao = if (pequeno) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small
   /** Altura reservada embaixo para o botão da borda. */
   val rodape = if (pequeno) 53.dp else 64.dp
+  val textoBotao = if (pequeno) 12.sp else sp(15)
   fun dp(v: Int): Dp = v.dp * escala
   fun sp(v: Int): TextUnit = (v * escala).sp
 }
@@ -104,10 +105,10 @@ fun TelaTreino(
     val m = Medida(maxWidth)
     Anel(t.fracao(agora), destaque)
     Column(Modifier.fillMaxSize().padding(top = m.lado * .08f), horizontalAlignment = Alignment.CenterHorizontally) {
-      val topo = if (falhou) "celular não respondeu" else if (d.aSeguir) "a seguir · ${d.serie}" else d.serie
-      Linha(topo, m.sp(12), if (falhou) Cor.laranja else Cor.texto2, Modifier.width(m.lado * .6f))
+      val topo = if (falhou) "celular sem resposta" else if (d.aSeguir) "a seguir · ${d.serie.removePrefix("série ")}" else d.serie
+      Linha(topo, m.sp(12), if (falhou) Cor.laranja else Cor.texto2, Modifier.width(m.lado * .56f))
       Spacer(Modifier.height(2.dp))
-      Linha(d.nome, m.sp(14), modifier = Modifier.width(m.lado * .76f), linhas = if (m.pequeno) 1 else 2)
+      Linha(d.nome, m.sp(14), modifier = Modifier.width(m.lado * if (m.pequeno) .7f else .76f), linhas = if (m.pequeno) 1 else 2)
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (t.inicio != null) {
           Row(verticalAlignment = Alignment.Bottom) {
@@ -137,7 +138,7 @@ fun TelaTreino(
         disabledContentColor = Cor.texto2
       )
     ) {
-      Linha(if (enviando) "enviando…" else if (emSerie) "Descansar" else "Iniciar série", m.sp(15), Color.Unspecified)
+      Linha(if (enviando) "enviando…" else if (emSerie) "Descansar" else "Iniciar série", m.textoBotao, Color.Unspecified)
     }
   }
 }
@@ -187,7 +188,7 @@ fun TelaAjuste(d: Treino.Detalhe, mudaCarga: (Double) -> Unit, mudaReps: (Int) -
       buttonSize = m.botao,
       colors = ButtonDefaults.buttonColors(containerColor = Cor.acai, contentColor = Color.White)
     ) {
-      Linha("Pronto", m.sp(15), Color.Unspecified)
+      Linha("Pronto", m.textoBotao, Color.Unspecified)
     }
   }
 }

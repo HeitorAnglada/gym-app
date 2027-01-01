@@ -129,7 +129,7 @@ export default function Ajustes() {
                 change('watch', v);
               }}
             />
-            <Muted>Para Galaxy Watch e outros com Wear OS: mostra a série e o descanso no pulso, com os botões. O celular ganha uma notificação a mais.</Muted>
+            <Muted>Para Galaxy Watch e outros com Wear OS: mostra a série e o descanso no pulso, com os botões. Sem o app kargo no relógio, o celular ganha uma notificação a mais.</Muted>
             {settings.watch && <Row title="Testar no relógio" detail="enviar" onPress={onTestWatch} />}
             {settings.watch && watchTest && <Muted>{watchTest}</Muted>}
           </>
