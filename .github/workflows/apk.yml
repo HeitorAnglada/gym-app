@@ -102,4 +102,4 @@ jobs:
           body: |
             APK do kargo gerado a partir de ${{ github.sha }}.
             Para instalar: baixe o arquivo .apk no celular Android e abra. Se o Android pedir, permita instalar apps desta fonte.
-            O kargo-relogio é para Galaxy Watch e outros com Wear OS: veja como instalar em docs/relogio.md.
+            O kargo-relogio é só para relógio (Galaxy Watch e outros com Wear OS). Não abra no celular: ele tomaria o lugar do kargo. Como instalar: docs/relogio.md.

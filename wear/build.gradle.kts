@@ -24,7 +24,9 @@ android {
     applicationId = "com.kairos.kargo"
     minSdk = 30
     targetSdk = 36
-    versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+    // Nunca maior que o do celular: se alguém instalar este APK no celular por engano, ele toma o
+    // lugar do kargo, e só com a versão igual dá para reinstalar o certo por cima sem perder os dados.
+    versionCode = 1
     versionName = "1.0.0"
   }
 
