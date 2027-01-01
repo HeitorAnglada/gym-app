@@ -62,6 +62,17 @@ fun Tema(conteudo: @Composable () -> Unit) = MaterialTheme(content = conteudo)
 private fun Linha(texto: String, tamanho: TextUnit, cor: Color = Cor.texto, modifier: Modifier = Modifier, linhas: Int = 1, fonte: FontFamily? = null) =
   Text(texto, modifier, color = cor, fontSize = tamanho, lineHeight = tamanho * 1.15f, textAlign = TextAlign.Center, maxLines = linhas, overflow = TextOverflow.Ellipsis, fontFamily = fonte)
 
+/** As telas foram desenhadas em 225 dp; nos relógios menores, tudo encolhe junto. */
+private class Medida(val lado: Dp) {
+  private val escala = (lado / 225.dp).coerceIn(.82f, 1.08f)
+  val pequeno = lado < 205.dp
+  val botao = if (pequeno) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small
+  /** Altura reservada embaixo para o botão da borda. */
+  val rodape = if (pequeno) 53.dp else 64.dp
+  fun dp(v: Int): Dp = v.dp * escala
+  fun sp(v: Int): TextUnit = (v * escala).sp
+}
+
 @Composable
 fun TelaVazia(titulo: String, texto: String) {
   Column(
@@ -90,36 +101,34 @@ fun TelaTreino(
   val emSerie = d.fase == Treino.Fase.SERIE
   val destaque = if (passou) Cor.laranja else Cor.acai
   BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-    val lado = maxWidth
+    val m = Medida(maxWidth)
     Anel(t.fracao(agora), destaque)
-    Column(Modifier.fillMaxSize().padding(top = lado * .085f), horizontalAlignment = Alignment.CenterHorizontally) {
-      Linha(if (d.aSeguir) "a seguir · ${d.serie}" else d.serie, 12.sp, Cor.texto2, Modifier.width(lado * .52f))
+    Column(Modifier.fillMaxSize().padding(top = m.lado * .08f), horizontalAlignment = Alignment.CenterHorizontally) {
+      val topo = if (falhou) "celular não respondeu" else if (d.aSeguir) "a seguir · ${d.serie}" else d.serie
+      Linha(topo, m.sp(12), if (falhou) Cor.laranja else Cor.texto2, Modifier.width(m.lado * .6f))
       Spacer(Modifier.height(2.dp))
-      Linha(d.nome, 14.sp, modifier = Modifier.width(lado * .74f), linhas = 2)
+      Linha(d.nome, m.sp(14), modifier = Modifier.width(m.lado * .76f), linhas = if (m.pequeno) 1 else 2)
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (t.inicio != null) {
           Row(verticalAlignment = Alignment.Bottom) {
-            Linha(relogio(t.segundos(agora)), 38.sp, if (passou) Cor.laranja else Cor.texto, fonte = numeros)
-            if (t.alvoSeg != null) Linha(" / ${relogio(t.alvoSeg)}", 14.sp, Cor.texto2, Modifier.padding(bottom = 6.dp), fonte = numeros)
+            Linha(relogio(t.segundos(agora)), m.sp(38), if (passou) Cor.laranja else Cor.texto, fonte = numeros)
+            if (t.alvoSeg != null) Linha(" / ${relogio(t.alvoSeg)}", m.sp(14), Cor.texto2, Modifier.padding(bottom = m.dp(6)), fonte = numeros)
           }
         } else {
-          Linha(d.rotina, 26.sp, fonte = numeros)
+          Linha(d.rotina, m.sp(26), fonte = numeros)
         }
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(horizontalArrangement = Arrangement.spacedBy(m.dp(5)), verticalAlignment = Alignment.CenterVertically) {
         val valores = if (d.carga > 0) "${carga(d.carga)} kg × ${d.reps}" else "${d.reps} reps"
-        Pilula(valores, Cor.lilas, "$valores, mudar", ajustar)
-        if (d.fase == Treino.Fase.DESCANSO && !passou) Pilula("+15s", Cor.texto, "Mais 15 segundos de descanso") { acao("mais15") }
+        Pilula(m, valores, Cor.lilas, "$valores, mudar", ajustar)
+        if (d.fase == Treino.Fase.DESCANSO && !passou) Pilula(m, "+15s", Cor.texto, "Mais 15 segundos de descanso") { acao("mais15") }
       }
-      Spacer(Modifier.height(if (falhou) 2.dp else 6.dp))
-      if (falhou) Linha("o celular não respondeu", 11.sp, Cor.laranja)
-      // lugar do botão da borda
-      Spacer(Modifier.height(lado * .245f))
+      Spacer(Modifier.height(m.rodape))
     }
     EdgeButton(
       onClick = { acao(if (emSerie) "descanso" else "serie") },
       modifier = Modifier.align(Alignment.BottomCenter),
-      buttonSize = EdgeButtonSize.Small,
+      buttonSize = m.botao,
       enabled = !enviando,
       colors = ButtonDefaults.buttonColors(
         containerColor = destaque,
@@ -128,7 +137,7 @@ fun TelaTreino(
         disabledContentColor = Cor.texto2
       )
     ) {
-      Linha(if (enviando) "enviando…" else if (emSerie) "Descansar" else "Iniciar série", 15.sp, Color.Unspecified)
+      Linha(if (enviando) "enviando…" else if (emSerie) "Descansar" else "Iniciar série", m.sp(15), Color.Unspecified)
     }
   }
 }
@@ -148,13 +157,13 @@ private fun Anel(fracao: Float?, cor: Color) {
 }
 
 @Composable
-private fun Pilula(texto: String, cor: Color, descricao: String, toque: () -> Unit) {
+private fun Pilula(m: Medida, texto: String, cor: Color, descricao: String, toque: () -> Unit) {
   Box(
     Modifier.clip(CircleShape).background(Cor.cartao).clickable(onClick = toque).semantics { contentDescription = descricao }
-      .height(38.dp).padding(horizontal = 14.dp),
+      .height(m.dp(36)).padding(horizontal = m.dp(11)),
     contentAlignment = Alignment.Center
   ) {
-    Linha(texto, 16.sp, cor, fonte = numeros)
+    Linha(texto, m.sp(15), cor, fonte = numeros)
   }
 }
 
@@ -163,44 +172,44 @@ private fun Pilula(texto: String, cor: Color, descricao: String, toque: () -> Un
 fun TelaAjuste(d: Treino.Detalhe, mudaCarga: (Double) -> Unit, mudaReps: (Int) -> Unit, pronto: () -> Unit) {
   BackHandler(onBack = pronto)
   BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-    val lado = maxWidth
-    Column(Modifier.fillMaxSize().padding(top = lado * .09f), horizontalAlignment = Alignment.CenterHorizontally) {
-      Linha(d.serie, 12.sp, Cor.texto2)
+    val m = Medida(maxWidth)
+    Column(Modifier.fillMaxSize().padding(top = m.lado * .08f), horizontalAlignment = Alignment.CenterHorizontally) {
+      Linha(d.serie, m.sp(12), Cor.texto2)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
-        Ajuste(lado, carga(d.carga), "kg", "carga", { mudaCarga(-d.passo) }, { mudaCarga(d.passo) })
-        Ajuste(lado, d.reps.toString(), "reps", "repetições", { mudaReps(-1) }, { mudaReps(1) })
+        Ajuste(m, carga(d.carga), "kg", "carga", { mudaCarga(-d.passo) }, { mudaCarga(d.passo) })
+        Ajuste(m, d.reps.toString(), "reps", "repetições", { mudaReps(-1) }, { mudaReps(1) })
       }
-      Spacer(Modifier.height(lado * .25f))
+      Spacer(Modifier.height(m.rodape))
     }
     EdgeButton(
       onClick = pronto,
       modifier = Modifier.align(Alignment.BottomCenter),
-      buttonSize = EdgeButtonSize.Small,
+      buttonSize = m.botao,
       colors = ButtonDefaults.buttonColors(containerColor = Cor.acai, contentColor = Color.White)
     ) {
-      Linha("Pronto", 15.sp, Color.Unspecified)
+      Linha("Pronto", m.sp(15), Color.Unspecified)
     }
   }
 }
 
 @Composable
-private fun Ajuste(lado: Dp, valor: String, unidade: String, nome: String, menos: () -> Unit, mais: () -> Unit) {
-  Row(Modifier.width(lado * .84f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-    Botao("−", "Diminuir $nome", menos)
+private fun Ajuste(m: Medida, valor: String, unidade: String, nome: String, menos: () -> Unit, mais: () -> Unit) {
+  Row(Modifier.width(m.lado * .86f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Botao(m, "−", "Diminuir $nome", menos)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Linha(valor, 26.sp, fonte = numeros)
-      Linha(unidade, 11.sp, Cor.texto2)
+      Linha(valor, m.sp(26), fonte = numeros)
+      Linha(unidade, m.sp(11), Cor.texto2)
     }
-    Botao("+", "Aumentar $nome", mais)
+    Botao(m, "+", "Aumentar $nome", mais)
   }
 }
 
 @Composable
-private fun Botao(texto: String, descricao: String, toque: () -> Unit) {
+private fun Botao(m: Medida, texto: String, descricao: String, toque: () -> Unit) {
   Box(
-    Modifier.size(48.dp).clip(CircleShape).background(Cor.cartao).clickable(onClick = toque).semantics { contentDescription = descricao },
+    Modifier.size(m.dp(48)).clip(CircleShape).background(Cor.cartao).clickable(onClick = toque).semantics { contentDescription = descricao },
     contentAlignment = Alignment.Center
   ) {
-    Linha(texto, 24.sp, Cor.lilas)
+    Linha(texto, m.sp(24), Cor.lilas)
   }
 }

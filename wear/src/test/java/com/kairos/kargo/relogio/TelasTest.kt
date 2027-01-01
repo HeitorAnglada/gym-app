@@ -44,10 +44,11 @@ class TelasTest {
     treino("3-descanso", estado("descanso", T0, 90), T0 + 51_000)
     treino("4-hora-da-serie", estado("descanso", T0, 90), T0 + 97_000)
     treino("5-pequeno", estado("descanso", T0, 120, nome = "Crucifixo invertido no peck deck com pegada neutra", carga = 102.5, entre = true), T0 + 64_000, dp = 192, falhou = true)
+    treino("5-grande", estado("descanso", T0, 120, nome = "Crucifixo invertido no peck deck com pegada neutra", carga = 102.5, entre = true), T0 + 64_000, dp = 240)
     treino("6-peso-do-corpo", estado("serie", T0, null, nome = "Prancha", carga = 0.0), T0 + 754_000, enviando = true)
     foto("7-ajuste") { TelaAjuste(Treino.ler(estado("serie", T0, null))!!.detalhe!!, {}, {}, {}) }
     foto("8-ajuste-pequeno", 192) { TelaAjuste(Treino.ler(estado("serie", T0, null, carga = 102.5))!!.detalhe!!, {}, {}, {}) }
-    foto("9-vazia") { TelaVazia("Nenhum treino aberto", "Inicie o treino no kargo do celular. Lá, em Ajustes, deixe ligado \"Treino no relógio\".") }
+    foto("9-vazia-pequeno", 192) { TelaVazia("Nenhum treino aberto", "Inicie o treino no kargo do celular. Lá, em Ajustes, deixe ligado \"Treino no relógio\".") }
   }
 
   @Test fun estadoDoCelular() {
