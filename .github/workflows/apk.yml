@@ -55,6 +55,11 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
         run: ./gradlew assembleRelease --no-daemon
 
+      # Depois do celular: usa o Gradle e a chave que o prebuild criou em android/
+      - name: Compilar APK do relógio
+        working-directory: wear
+        run: ../android/gradlew assembleRelease --no-daemon
+
       - name: Nomear o APK
         id: apk
         run: |
@@ -71,7 +76,10 @@ jobs:
           fi
           FILE="kargo-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          WATCH="kargo-relogio-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          cp wear/build/outputs/apk/release/*-release.apk "$WATCH"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "watch=$WATCH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "pre=$PRE" >> "$GITHUB_OUTPUT"
@@ -88,7 +96,10 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ steps.apk.outputs.pre }}
-          files: ${{ steps.apk.outputs.file }}
+          files: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.watch }}
           body: |
             APK do kargo gerado a partir de ${{ github.sha }}.
             Para instalar: baixe o arquivo .apk no celular Android e abra. Se o Android pedir, permita instalar apps desta fonte.
+            O kargo-relogio é para Galaxy Watch e outros com Wear OS: veja como instalar em docs/relogio.md.

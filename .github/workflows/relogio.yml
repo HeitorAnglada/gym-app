@@ -1,0 +1,43 @@
+name: Relógio
+
+# Testes do app do relógio (wear/) e uma imagem de cada tela, sem gerar o APK do celular.
+on:
+  push:
+    paths: ['wear/**', '.github/workflows/relogio.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relogio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+
+      - name: Testes e telas
+        working-directory: wear
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Mostrar as telas no log
+        if: always()
+        run: for f in wear/build/telas/*.png; do echo "TELA $(basename $f) $(base64 -w0 $f)"; done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-do-relogio
+          path: wear/build/telas

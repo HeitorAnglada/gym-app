@@ -13,12 +13,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * O treino no relógio (Wear OS), sem app no relógio: ele espelha as notificações do celular, com
+ * O treino no relógio (Wear OS) para quem não tem o app do relógio (Companheiro.kt): ele espelha as notificações do celular, com
  * os botões. A do TreinoService é fixa, e as fixas não passam para o relógio; por isso esta é uma
  * notificação comum. Só muda quando o treino anda, porque cada mudança viaja até o relógio.
  *
  * No fim do descanso sai o cartão mudo e entra um aviso novo, que vibra no pulso já com
  * "Iniciar série". Ele fica no lugar do aviso do expo-notifications (src/ui/alerts.ts).
+ *
+ * Com o app do relógio instalado não há cartão, e o aviso fica só no celular: o app mostra e vibra.
  */
 object Relogio {
   private const val CHANNEL = "treino-relogio"
@@ -52,6 +54,18 @@ object Relogio {
     }
     scheduleAlarm(context, s, now)
     manager(context).cancel(ALERT_ID)
+    Companheiro.check(context) { syncCard(context) }
+  }
+
+  private fun syncCard(context: Context) {
+    // a resposta demora um pouco: vale o estado de agora, não o de quando perguntou
+    val s = LiveState.load(context)
+    if (s?.watch == null || s.isOver(System.currentTimeMillis())) return
+    if (Companheiro.installed(context)) {
+      manager(context).cancel(CARD_ID)
+      prefs(context).edit().remove(KEY_CARD).apply()
+      return
+    }
     // igual ao que já foi mostrado: se a pessoa tirou o cartão, ele não volta até o treino andar
     val card = listOf(s.header, s.title, s.text, s.startedAt, s.targetSec, s.actions).toString()
     if (prefs(context).getString(KEY_CARD, null) == card) return
@@ -85,8 +99,9 @@ object Relogio {
     cancelAlarm(context)
     val nm = manager(context)
     val channel = watch.alertChannel
+    val app = Companheiro.installed(context)
     if (channel == null || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(channel) == null)) {
-      showCard(context, s, over = true)
+      if (!app) showCard(context, s, over = true)
       return
     }
     // outro número: se fosse o mesmo cartão mudando, o relógio não vibraria
@@ -95,6 +110,7 @@ object Relogio {
       .setAutoCancel(true)
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setLocalOnly(app)
     nm.notify(ALERT_ID, alert.build())
   }
 

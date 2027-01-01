@@ -1,7 +1,7 @@
 /** Notificação do treino com tempo e botões (módulo nativo modules/kargo-treino, só Android). */
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-import { liveState, runLiveAction, type LiveAction } from '../db/aoVivo.ts';
+import { liveState, runLiveAction, type LiveAction, type LiveValues } from '../db/aoVivo.ts';
 import { DATABASE_NAME } from '../db/index.ts';
 import { getSettings } from '../db/settings.ts';
 import { loadWorkout, type WorkoutData } from '../db/workout.ts';
@@ -43,19 +43,19 @@ export async function syncLive(db: SQLiteDatabase, data: WorkoutData): Promise<v
 let connection: Promise<SQLiteDatabase> | null = null;
 let queue: Promise<void> = Promise.resolve();
 
-/** Um botão por vez, na ordem dos toques. */
-export function handleLiveAction(action: LiveAction): Promise<void> {
-  queue = queue.then(() => run(action)).catch(() => {});
+/** Um botão por vez, na ordem dos toques. `data`: LiveValues em JSON, só na ação "valores". */
+export function handleLiveAction(action: LiveAction, data?: string): Promise<void> {
+  queue = queue.then(() => run(action, data ? (JSON.parse(data) as LiveValues) : undefined)).catch(() => {});
   return queue;
 }
 
-async function run(action: LiveAction) {
+async function run(action: LiveAction, values?: LiveValues) {
   connection ??= openDatabaseAsync(DATABASE_NAME);
   const db = await connection.catch((e) => {
     connection = null;
     throw e;
   });
-  const result = await runLiveAction(db, action);
+  const result = await runLiveAction(db, action, values);
   if (!result) {
     await liveNative?.hide();
     return;

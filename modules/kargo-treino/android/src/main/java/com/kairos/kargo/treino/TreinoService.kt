@@ -108,6 +108,7 @@ class TreinoService : Service() {
     val now = System.currentTimeMillis()
     if (s == null || now > s.expiresAt) {
       LiveState.clear(this)
+      Companheiro.publish(this, null)
       Relogio.sync(this, null)
       running = null
       ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
