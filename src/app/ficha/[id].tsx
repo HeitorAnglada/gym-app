@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getRoutine, listSlots, reorderSlots, routineCodesInProgram, updateRoutine, type RoutineDetail, type SlotListRow } from '../../db/editing.ts';
 import { WEEKDAY_SHORT } from '../../domain/dates.ts';
 import { moveItem, routineCodeError } from '../../domain/editing.ts';
-import { AddButton, Chips, Field, Input, LinkText, Muted, s } from '../../ui/components.tsx';
+import { AddButton, Chips, Field, Input, LinkText, Muted, PriorityBar, priorityLabel, s } from '../../ui/components.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { Text } from '../../ui/text.tsx';
 
@@ -116,9 +116,10 @@ export default function Ficha() {
               onPress={() => router.push({ pathname: '/ficha/exercicio/[id]', params: { id: sl.id } })}
               style={[st.row, i === slots.length - 1 && { borderBottomWidth: 0 }]}
             >
+              <PriorityBar on={sl.is_priority} />
               <Text style={st.num}>{i + 1}</Text>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.name}>{sl.is_priority ? '⭐ ' : ''}{sl.main_name}</Text>
+                <Text style={st.name} accessibilityLabel={priorityLabel(sl.main_name, sl.is_priority)}>{sl.main_name}</Text>
                 <Muted style={{ fontSize: 12 }}>{sl.subs ? `+${sl.subs} ${sl.subs === 1 ? 'substituto' : 'substitutos'}` : 'sem substitutos'}</Muted>
               </View>
               {reordering ? (

@@ -37,6 +37,21 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
     version += 1;
   }
   await addMissingCatalog(db);
+  await seedTutorial(db);
+}
+
+/**
+ * Decide uma vez só se o tutorial abre sozinho: sim no app vazio, não para quem já usava o kargo e
+ * atualizou. Fica gravado porque, no primeiro uso, a ficha de um amigo pode entrar (por link) antes.
+ */
+async function seedTutorial(db: SQLiteDatabase): Promise<void> {
+  const now = nowIso();
+  await db.runAsync(
+    `INSERT INTO setting (id, created_at, updated_at, key, value)
+     SELECT ?, ?, ?, 'tutorialSeen', CASE WHEN EXISTS (SELECT 1 FROM program) OR EXISTS (SELECT 1 FROM workout) THEN 'true' ELSE 'false' END
+     WHERE NOT EXISTS (SELECT 1 FROM setting WHERE key = 'tutorialSeen')`,
+    newId(), now, now,
+  );
 }
 
 /**

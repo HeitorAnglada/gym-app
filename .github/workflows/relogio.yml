@@ -1,0 +1,45 @@
+name: Relógio
+
+# Testes do app do relógio (wear/) e uma imagem de cada tela, sem gerar o APK do celular.
+on:
+  push:
+    paths: ['wear/**', '.github/workflows/relogio.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relogio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+
+      # O Robolectric baixa o Android dos testes fora do Gradle; guardado, uma queda da rede não derruba os testes
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('wear/build.gradle.kts', 'wear/src/test/resources/robolectric.properties') }}
+
+      - name: Testes e telas
+        working-directory: wear
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-do-relogio
+          path: wear/build/telas

@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { loadWorkout, setWorkoutNote, type WorkoutData } from '../../db/workout.ts';
 import { dayMonth, WEEKDAY_LONG } from '../../domain/dates.ts';
-import { syncInBackground } from '../../nuvem/agora.ts';
+import { sendToFriend, syncInBackground } from '../../nuvem/agora.ts';
 import { BigButton, Input, Label, s } from '../../ui/components.tsx';
+import { DuoSummary } from '../../ui/Dupla.tsx';
 import { colors, fonts } from '../../ui/theme.ts';
 import { SummaryList, SummaryNumbers, useProgressMarks } from '../../ui/WorkoutSummary.tsx';
 import { Text } from '../../ui/text.tsx';
@@ -24,6 +25,7 @@ export default function Fim() {
     loadWorkout(db, id).then((d) => {
       setData(d);
       setNote(d?.workout.note ?? '');
+      if (d) sendToFriend(db, d);
     });
     syncInBackground(db);
   }, [db, id]);
@@ -45,6 +47,7 @@ export default function Fim() {
           <Text style={{ color: colors.acaiLight }}>.</Text> {WEEKDAY_LONG[d.getDay()]}, {dayMonth(d)}
         </Text>
         <SummaryNumbers data={data} third="volume" />
+        <DuoSummary data={data} />
         <SummaryList data={data} up={up} />
         {readyToIncrease > 0 && (
           <View style={st.hint}>

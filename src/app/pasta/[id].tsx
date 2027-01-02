@@ -114,7 +114,7 @@ export default function Pasta() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={st.name}>{r.name || 'sem nome'}</Text>
                 <Muted style={{ fontSize: 12 }}>
-                  {r.slots} {r.slots === 1 ? 'exercício' : 'exercícios'}{r.priorities ? ` · ${r.priorities} ⭐` : ''}
+                  {r.slots} {r.slots === 1 ? 'exercício' : 'exercícios'}{r.priorities ? ` · ${r.priorities} ${r.priorities === 1 ? 'prioridade' : 'prioridades'}` : ''}
                   {r.suggested_weekday != null ? ` · ${WEEKDAY_SHORT[r.suggested_weekday]}` : ''}
                   {r.id === nextId ? ' · próximo' : ''}
                 </Muted>

@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getGroupsState } from '../db/grupos.ts';
+import { findDuo } from '../domain/dupla.ts';
 import { findInvite } from '../domain/grupos.ts';
 import { cloud, cloudError, signIn } from '../nuvem/conta.ts';
 import { fetchGroup, fetchInvite, joinGroup, type Invite } from '../nuvem/grupos.ts';
@@ -54,7 +55,9 @@ export default function Entrar() {
     try {
       const value = await readQrCode();
       if (!value) return;
-      if (findInvite(value)) setText(value);
+      const duo = findDuo(value);
+      if (duo) router.replace({ pathname: '/junto', params: { c: duo } });
+      else if (findInvite(value)) setText(value);
       else showDialog('Esse QR code não é um convite', 'Para receber uma ficha, use Fichas › + ficha › Importar de alguém.');
     } catch {
       showDialog('Não consegui abrir o leitor', 'Peça para a pessoa mandar o link e cole a mensagem aqui.');

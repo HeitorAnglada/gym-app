@@ -13,7 +13,7 @@ import { AppState } from 'react-native';
 
 import { DATABASE_NAME, initDatabase } from '../db/index.ts';
 import { getSettings } from '../db/settings.ts';
-import { syncInBackground } from '../nuvem/agora.ts';
+import { dropOldDuo, syncInBackground } from '../nuvem/agora.ts';
 import { DialogHost } from '../ui/dialog.tsx';
 import { setFontScale } from '../ui/text.tsx';
 import { colors } from '../ui/theme.ts';
@@ -44,7 +44,9 @@ export default function RootLayout() {
         <WidgetSync />
         <GroupsSync />
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="tutorial" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack>
         <DialogHost />
       </SQLiteProvider>
     </ThemeProvider>
@@ -71,6 +73,7 @@ function GroupsSync() {
   const db = useSQLiteContext();
   useEffect(() => {
     syncInBackground(db);
+    dropOldDuo(db);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && syncInBackground(db));
     return () => sub.remove();
   }, [db]);

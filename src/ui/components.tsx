@@ -23,6 +23,18 @@ export function Card({ children, style, highlight }: { children: ReactNode; styl
   return <View style={[s.card, highlight && { borderColor: colors.acai }, style]}>{children}</View>;
 }
 
+/**
+ * Marca de exercício prioritário: barra roxa na borda esquerda da linha. Fica fora do fluxo, então
+ * o nome não anda; `style` ajusta a posição. Para o leitor de tela, use `priorityLabel` no nome.
+ */
+export function PriorityBar({ on, style }: { on: boolean | number; style?: ViewStyle }) {
+  return on ? <View pointerEvents="none" style={[s.priorityBar, style]} /> : null;
+}
+
+export function priorityLabel(name: string, on: boolean | number): string | undefined {
+  return on ? `${name}, prioridade` : undefined;
+}
+
 /** Botão principal: grande, embaixo, onde o polegar alcança. */
 export function BigButton({ title, onPress, variant = 'acai', disabled }: { title: string; onPress?: () => void; variant?: 'acai' | 'light'; disabled?: boolean }) {
   const light = variant === 'light';
@@ -188,6 +200,7 @@ export const s = StyleSheet.create({
   pad: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 12 },
   title: { fontFamily: fonts.num, fontSize: 30, letterSpacing: -0.9, color: colors.text },
   label: { fontFamily: fonts.textSemi, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.grey },
+  priorityBar: { position: 'absolute', left: -10, top: 10, bottom: 10, width: 4, borderRadius: 2, backgroundColor: colors.acaiLight },
   card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.lg, padding: 16, gap: 8 },
   big: { height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
   bigText: { fontFamily: fonts.textBold, fontSize: 20, letterSpacing: -0.2 },

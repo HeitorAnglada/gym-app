@@ -1,10 +1,11 @@
 name: APK
 
-# Gera o APK do kargo a cada push e publica no GitHub Releases.
+# Gera os dois APKs do kargo a cada push e publica juntos no GitHub Releases:
+# kargo-celular-… (o app) e kargo-relogio-… (Wear OS, pasta wear/).
 # - main: release "kargo <versão> (build N)"
 # - outras branches: pré-release, para testar antes do merge
-# O APK é assinado com a chave de debug do template: serve para instalar direto
-# no celular. Para a Play Store, o perfil "production" do EAS gera o AAB assinado.
+# Os APKs são assinados com a chave de debug do template: serve para instalar direto
+# no aparelho. Para a Play Store, o perfil "production" do EAS gera o AAB assinado.
 
 on:
   push:
@@ -55,6 +56,11 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
         run: ./gradlew assembleRelease --no-daemon
 
+      # Depois do celular: usa o Gradle e a chave que o prebuild criou em android/
+      - name: Compilar APK do relógio
+        working-directory: wear
+        run: ../android/gradlew assembleRelease --no-daemon
+
       - name: Nomear o APK
         id: apk
         run: |
@@ -69,17 +75,22 @@ jobs:
             NAME="kargo ${VERSION} teste (${GITHUB_REF_NAME}, build ${GITHUB_RUN_NUMBER})"
             PRE=true
           fi
-          FILE="kargo-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          FILE="kargo-celular-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          WATCH="kargo-relogio-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          cp wear/build/outputs/apk/release/*-release.apk "$WATCH"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "watch=$WATCH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "pre=$PRE" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.file }}
-          path: ${{ steps.apk.outputs.file }}
+          name: kargo-apks-build${{ github.run_number }}
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.watch }}
 
       - name: Publicar no GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -88,7 +99,14 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ steps.apk.outputs.pre }}
-          files: ${{ steps.apk.outputs.file }}
+          files: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.watch }}
           body: |
-            APK do kargo gerado a partir de ${{ github.sha }}.
-            Para instalar: baixe o arquivo .apk no celular Android e abra. Se o Android pedir, permita instalar apps desta fonte.
+            **No celular:** baixe `${{ steps.apk.outputs.file }}` e abra. Se o Android pedir, permita instalar apps desta fonte.
+
+            **No relógio (Galaxy Watch e outros com Wear OS, opcional):** `${{ steps.apk.outputs.watch }}`, instalado pelo computador. [Passo a passo](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/relogio.md).
+
+            Não abra o `kargo-relogio` no celular: ele tomaria o lugar do kargo.
+
+            Gerado a partir de ${{ github.sha }}.
