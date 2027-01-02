@@ -179,7 +179,7 @@ export default function Treino() {
     alerted.current = restKey;
     if (restElapsed - restTarget > 3 || AppState.currentState !== 'active') return;
     if (permission.current && (settings.sound || settings.vibrate)) {
-      restEndNow(restTarget, nextUpName, { sound: settings.sound, vibrate: settings.vibrate });
+      restEndNow(restTarget, nextUpName, { sound: settings.sound, vibrate: settings.vibrate, watch: settings.watch });
     } else if (settings.vibrate) {
       buzz();
     }
@@ -223,7 +223,7 @@ export default function Treino() {
     act(async () => {
       const rest = await endSet(db, data, approx);
       if (rest && settings && (settings.sound || settings.vibrate)) {
-        await scheduleRestEnd(rest.seconds, rest.seconds, rest.nextName, { sound: settings.sound, vibrate: settings.vibrate });
+        await scheduleRestEnd(rest.seconds, rest.seconds, rest.nextName, { sound: settings.sound, vibrate: settings.vibrate, watch: settings.watch });
       }
     });
 
@@ -363,7 +363,7 @@ export default function Treino() {
   const between = !!current && workout.phase !== 'serie' && done === 0 && allSets.length > 0;
   const queue = current ? upcoming(exercises, current.id) : [];
   const finished = savedSet ? exercises.find((e) => e.id === savedSet.weId) : undefined;
-  const alertOpts = settings && (settings.sound || settings.vibrate) ? { sound: settings.sound, vibrate: settings.vibrate } : null;
+  const alertOpts = settings && (settings.sound || settings.vibrate) ? { sound: settings.sound, vibrate: settings.vibrate, watch: settings.watch } : null;
 
   const doNudge = (delta: number) =>
     act(async () => {
@@ -684,7 +684,7 @@ export default function Treino() {
             act(async () => {
               const left = await changeRest(db, data, current, restEdit);
               if (left != null && settings && (settings.sound || settings.vibrate)) {
-                await scheduleRestEnd(left, restEdit, current.name, { sound: settings.sound, vibrate: settings.vibrate });
+                await scheduleRestEnd(left, restEdit, current.name, { sound: settings.sound, vibrate: settings.vibrate, watch: settings.watch });
               }
             });
           }}

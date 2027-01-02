@@ -69,6 +69,32 @@ test('do início à série e ao descanso, com relógio, alvo e carga', async () 
   assert.equal(s.expiresAt, T0 + 50_000 + 3 * 3600_000);
 });
 
+test('relógio: detalhe da série e carga mudada no pulso', async () => {
+  const d = (await state()).detail;
+  assert.ok(d);
+  assert.equal(d.phase, 'pronto');
+  assert.equal(d.between, false);
+  assert.match(d.serie, /^série 1 de \d$/);
+  const values = { weId: d.weId, done: d.done, load: d.load + d.step, reps: d.reps + 1 };
+  assert.equal((await runLiveAction(db, 'valores', values))?.alert, undefined);
+  const after = (await state()).detail;
+  assert.equal(after?.load, d.load + d.step);
+  assert.equal(after?.reps, d.reps + 1);
+
+  // a série registrada usa o que foi escolhido; valor atrasado da série anterior não entra
+  await runLiveAction(db, 'serie');
+  assert.equal((await state()).detail?.phase, 'serie');
+  tick(30);
+  await runLiveAction(db, 'descanso');
+  const set = (await data()).exercises[0].sets[0];
+  assert.deepEqual([set.load, set.reps], [values.load, values.reps]);
+  const rest = (await state()).detail;
+  await runLiveAction(db, 'valores', { ...values, load: 999 });
+  await runLiveAction(db, 'valores', { weId: 'outro', done: 1, load: 999, reps: 1 });
+  await runLiveAction(db, 'valores', { weId: d.weId, done: 1, load: NaN, reps: 1 });
+  assert.deepEqual((await state()).detail, rest);
+});
+
 test('toque repetido ou fora de hora não registra nada; +15s soma no alvo', async () => {
   assert.equal((await runLiveAction(db, 'descanso'))?.alert, undefined);
   await runLiveAction(db, 'serie');

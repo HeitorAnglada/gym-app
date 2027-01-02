@@ -36,6 +36,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# app do relógio
+/wear/build
+/wear/.gradle
+
 # generated native folders
 /ios
 /android

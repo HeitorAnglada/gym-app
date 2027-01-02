@@ -70,7 +70,8 @@ Dois celulares na mesma academia começam o mesmo treino na mesma hora: um chama
 | `src/data/` | Catálogo de exercícios e a ficha do Heitor. |
 | `assets/exercicios/` | Vídeo de cada exercício (`<key>.mp4`, 720×496, sem som, menos de 300 KB), listados em `src/data/videos.ts`. Sem vídeo, aparece o boneco desenhado. |
 | `src/ui/` | Cores, fontes, ícones e componentes. |
-| `modules/kargo-treino/` | Módulo Android (Kotlin) da notificação do treino: relógio, barra e botões na tela de bloqueio. Os botões rodam a tarefa JS registrada em `index.ts`. |
+| `modules/kargo-treino/` | Módulo Android (Kotlin) da notificação do treino: relógio, barra e botões na tela de bloqueio, e o cartão que o relógio (Wear OS) espelha quando o ajuste "Treino no relógio" está ligado. Os botões rodam a tarefa JS registrada em `index.ts`. |
+| `wear/` | App do relógio (Kotlin, Compose para Wear OS): mostra o treino aberto no celular e manda os toques de volta. Projeto Gradle à parte, com o mesmo id e a mesma chave do app. Como instalar: `docs/relogio.md`. |
 | `modules/kargo-spotify/` | Módulo Android (Kotlin) que lê e controla a música do Spotify e do YouTube Music pela sessão de mídia do sistema. Precisa do acesso a notificações, não usa login nem a API deles, e não funciona no Expo Go. |
 | `modules/kargo-widgets/` | Módulo Android (Kotlin) dos widgets da semana e do mês na tela inicial. Mostra os dias que o app manda (`src/db/widgets.ts`); não abre o banco. |
 

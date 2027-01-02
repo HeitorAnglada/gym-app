@@ -23,8 +23,8 @@ import androidx.core.content.ContextCompat
 private const val CHANNEL = "treino-ao-vivo"
 private const val NOTIFICATION_ID = 7301
 private const val ACTION_DISMISSED = "com.kairos.kargo.treino.DISMISSED"
-private val ACAI = Color.parseColor("#9B55CC")
-private val ORANGE = Color.parseColor("#FF8A3D")
+internal val ACAI = Color.parseColor("#9B55CC")
+internal val ORANGE = Color.parseColor("#FF8A3D")
 
 /**
  * Mantém a notificação do treino viva, com o relógio e a barra andando, enquanto o treino está
@@ -34,6 +34,7 @@ private val ORANGE = Color.parseColor("#FF8A3D")
 class TreinoService : Service() {
   private val main = Handler(Looper.getMainLooper())
   private val tick = Runnable { refresh() }
+  private val toWatch = Runnable { if (!interactive()) Relogio.screenOff(this, state) }
   private var state: LiveState? = null
 
   /** A pessoa arrastou a notificação para fora: só volta quando o treino andar. */
@@ -48,6 +49,9 @@ class TreinoService : Service() {
         main.removeCallbacks(tick)
       } else {
         refresh()
+        main.removeCallbacks(toWatch)
+        // um instante depois, para o relógio já ver o celular fora de uso
+        if (intent.action == Intent.ACTION_SCREEN_OFF) main.postDelayed(toWatch, 1500)
       }
     }
   }
@@ -85,6 +89,7 @@ class TreinoService : Service() {
   override fun onDestroy() {
     running = null
     main.removeCallbacks(tick)
+    main.removeCallbacks(toWatch)
     unregisterReceiver(receiver)
     super.onDestroy()
   }
@@ -103,11 +108,14 @@ class TreinoService : Service() {
     val now = System.currentTimeMillis()
     if (s == null || now > s.expiresAt) {
       LiveState.clear(this)
+      Companheiro.publish(this, null)
+      Relogio.sync(this, null)
       running = null
       ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
     }
+    if (s.isOver(now)) Relogio.restOver(this, s)
     if (dismissed) return
     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build(s))
     val start = s.startedAt
@@ -129,6 +137,8 @@ class TreinoService : Service() {
       .setContentText(s.text)
       .setColor(if (over) ORANGE else ACAI)
       .setRequestPromotedOngoing(true)
+      // com o cartão do relógio ligado, esta fica só no celular: nada chega em dobro ao pulso
+      .setLocalOnly(s.watch != null)
     if (s.startedAt != null) {
       builder.setWhen(s.startedAt).setShowWhen(true).setUsesChronometer(true)
     } else {
@@ -146,13 +156,7 @@ class TreinoService : Service() {
         builder.setProgress(s.targetSec, progress, false)
       }
     }
-    s.actions.filterNot { over && it.hideWhenOver }.forEachIndexed { i, a ->
-      val intent = Intent(this, TreinoActionService::class.java)
-        .setAction(a.id)
-        .putExtra(TreinoActionService.EXTRA_ACTION, a.id)
-      builder.addAction(0, a.title, PendingIntent.getService(this, 10 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-    }
-    return builder.build()
+    return builder.addLiveActions(this, s, over).build()
   }
 
   private fun base(): NotificationCompat.Builder {
@@ -185,8 +189,6 @@ class TreinoService : Service() {
     }
     getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
   }
-
-  private fun clock(sec: Int) = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
   companion object {
     /** O serviço ligado agora, já em primeiro plano. Só a thread principal mexe. */
