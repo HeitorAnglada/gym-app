@@ -7,6 +7,25 @@ App Android de treino de academia: mostra a ficha do dia, anota as cargas e cont
 - Especificação da v1: documento "kargo v1: especificação" (no projeto do Claude)
 - Telas desenhadas: artefato "Telas do kargo"
 
+## Baixar
+
+Cada versão em [Releases](https://github.com/HeitorAnglada/gym-app/releases) traz dois arquivos:
+
+| Arquivo | Onde instalar |
+| --- | --- |
+| `kargo-celular-…apk` | No celular Android. Baixe e abra. É o app completo e funciona sozinho. |
+| `kargo-relogio-…apk` | No relógio com Wear OS (Galaxy Watch4 ou mais novo), opcional. Instala pelo computador: [passo a passo](docs/relogio.md). |
+
+**Não abra o `kargo-relogio` no celular:** os dois têm o mesmo id, e ele tomaria o lugar do kargo. Use os dois da mesma versão.
+
+O GitHub Actions gera os dois a cada push. As versões da `main` são as oficiais; as marcadas "teste" (pré-release) vêm de outras branches. Até o build 53, o arquivo do celular se chamava só `kargo-…apk`.
+
+## Celular e relógio no código
+
+- **Celular:** tudo fora de `wear/`. App em Expo, com as telas em `src/` e os módulos Android em `modules/`.
+- **Relógio:** só a pasta `wear/`, um projeto Android separado. Mostra o treino aberto no celular e manda os toques de volta.
+- **A ligação entre os dois:** `modules/kargo-treino/` (`Companheiro.kt` e `Relogio.kt`), do lado do celular.
+
 ## Estado
 
 A v1 tem: tela de treino (série/descanso, timer que conta pra cima com aviso no alvo, cargas com −/+, troca por substituto, extras, ordem livre, só prioridades), resumo do fim do treino, histórico com calendário e detalhe editável por 7 dias, página de cada exercício (gráfico, recordes, descanso médio), montagem de pastas e fichas pelo app, catálogo de 149 exercícios, controles do Spotify e do YouTube Music na tela de treino, treino pela tela de bloqueio (iniciar série e descanso sem abrir o app), widgets da semana e do mês com os dias treinados, backup em JSON e um tutorial de 5 páginas, que abre no primeiro uso e fica em Ajustes › ajuda.
@@ -20,10 +39,6 @@ npm test                # regras do treino e um treino inteiro com SQLite de ver
 npm run typecheck
 npm run lint
 ```
-
-## Baixar o APK
-
-Cada push gera o APK automaticamente (GitHub Actions) e publica em **Releases**: as da `main` são as versões normais; as de outras branches saem como pré-release para teste. Baixe o `.apk` no celular e abra para instalar.
 
 ## Gerar o APK pelo EAS
 

@@ -28,6 +28,12 @@ jobs:
         with:
           gradle-version: 9.4.1
 
+      # O Robolectric baixa o Android dos testes fora do Gradle; guardado, uma queda da rede não derruba os testes
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('wear/build.gradle.kts', 'wear/src/test/resources/robolectric.properties') }}
+
       - name: Testes e telas
         working-directory: wear
         run: gradle testDebugUnitTest --no-daemon --stacktrace

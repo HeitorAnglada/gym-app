@@ -2,9 +2,9 @@
 
 Para Galaxy Watch4 ou mais novo e outros relógios com Wear OS 3 em diante. O relógio mostra o treino aberto no celular, que precisa estar por perto.
 
-Os dois APKs saem juntos em cada [release](https://github.com/HeitorAnglada/gym-app/releases): `kargo-…apk` é o do celular, `kargo-relogio-…apk` é o do relógio. Instale os dois da mesma release.
+Os dois APKs saem juntos em cada [release](https://github.com/HeitorAnglada/gym-app/releases): `kargo-celular-…apk` é o do celular, `kargo-relogio-…apk` é o do relógio. Instale os dois da mesma release.
 
-**Não abra o `kargo-relogio` no celular.** Os dois têm o mesmo id, então ele tomaria o lugar do kargo. Se acontecer, não desinstale: instale o `kargo-…apk` por cima e seus treinos voltam.
+**Não abra o `kargo-relogio` no celular.** Os dois têm o mesmo id, então ele tomaria o lugar do kargo. Se acontecer, não desinstale: instale o `kargo-celular-…apk` por cima e seus treinos voltam.
 
 ## Instalar no relógio
 
