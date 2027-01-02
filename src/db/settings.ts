@@ -13,9 +13,11 @@ export interface Settings {
   fontScale: number;
   /** Barra de música na tela de treino (nasceu só com o Spotify; o nome ficou por quem já salvou). */
   spotify: boolean;
+  /** Já viu (ou pulou) o tutorial. Quem decide o valor inicial é `seedTutorial`, na abertura do banco. */
+  tutorialSeen: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { keepAwake: true, vibrate: true, sound: true, autoFinishHours: 3, lastExportAt: null, fontScale: 1, spotify: true };
+export const DEFAULT_SETTINGS: Settings = { keepAwake: true, vibrate: true, sound: true, autoFinishHours: 3, lastExportAt: null, fontScale: 1, spotify: true, tutorialSeen: true };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>(`SELECT key, value FROM setting WHERE deleted_at IS NULL`);

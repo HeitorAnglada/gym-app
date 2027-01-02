@@ -15,6 +15,7 @@ import { backupFromPlan } from './backup.ts';
 import { createProgram, createRoutine, createSlot, deleteRoutine, duplicateRoutine, getSlot, listSlots, reorderSlots, updateSlot } from './editing.ts';
 import { exportBackup, importBackup, initDatabase } from './index.ts';
 import { MIGRATIONS, SCHEMA_VERSION } from './schema.ts';
+import { getSettings, setSetting } from './settings.ts';
 import { activateProgram, getNextRoutine, listExercises, listPrograms, listRoutines, listWorkouts } from './queries.ts';
 import {
   addSet, changeRest, currentExercise, endSet, goToExercise, moveOn, nextValues, nudgeRunningRest, removeSet, setNext, startSet, toggleSkip,
@@ -93,6 +94,28 @@ describe('banco novo e backup', () => {
     } finally {
       done();
     }
+  });
+
+  test('o tutorial abre sozinho só para quem é novo no app', async () => {
+    const { db: fresh, cleanup: done } = openTestDatabase();
+    try {
+      await initDatabase(fresh);
+      assert.equal((await getSettings(fresh)).tutorialSeen, false);
+      // ficha de um amigo que chega por link antes de ver o tutorial: ele continua pendente
+      await createProgram(fresh, 'Ficha do amigo', null);
+      await initDatabase(fresh);
+      assert.equal((await getSettings(fresh)).tutorialSeen, false);
+      await setSetting(fresh, 'tutorialSeen', true);
+      await initDatabase(fresh);
+      assert.equal((await getSettings(fresh)).tutorialSeen, true);
+    } finally {
+      done();
+    }
+
+    // quem já tinha ficha e atualizou o app (o backup antigo não tem a chave)
+    await db.runAsync(`DELETE FROM setting WHERE key = 'tutorialSeen'`);
+    await initDatabase(db);
+    assert.equal((await getSettings(db)).tutorialSeen, true);
   });
 
   test('atualizar o app traz os exercícios novos do catálogo e não mexe nos que já existem', async () => {
