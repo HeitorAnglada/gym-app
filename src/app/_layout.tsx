@@ -44,7 +44,9 @@ export default function RootLayout() {
         <WidgetSync />
         <GroupsSync />
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="tutorial" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack>
         <DialogHost />
       </SQLiteProvider>
     </ThemeProvider>

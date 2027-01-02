@@ -151,6 +151,9 @@ export default function Ajustes() {
         )}
         {message && <Muted style={{ color: colors.text }}>{message}</Muted>}
 
+        <Label>ajuda</Label>
+        <Row title="Como usar o kargo" detail="tutorial rápido" onPress={() => router.push('/tutorial')} />
+
         <Label>sobre</Label>
         <View style={st.row}>
           <Text style={st.title}>kargo 1.0</Text>
