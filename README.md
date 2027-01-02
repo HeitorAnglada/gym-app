@@ -52,6 +52,14 @@ A aba Grupos mostra o progresso dos amigos: placar da semana por treinos feitos,
 - O login só aceita APK assinado com a chave cadastrada no projeto do Firebase (SHA-1).
 - O link do convite abre `docs/grupo/index.html` no GitHub Pages.
 
+## Treinar junto
+
+Dois celulares na mesma academia começam o mesmo treino na mesma hora: um chama pelo QR code ou link, o outro entra, e cada um vê a última série do outro e de quem é a vez no aparelho. A carga de cada um vem do próprio histórico. Precisa da conta Google, como os grupos; sem internet o treino segue normal.
+
+- Um documento por dupla no Firestore (`duplas/{código}`). Cada celular grava só quando uma série termina ou o treino acaba: um treino de 25 séries por pessoa dá umas 55 gravações e 115 leituras, somando os dois.
+- Quem chamou apaga o documento na próxima dupla, ou ao abrir o app 12 horas depois.
+- O link abre `docs/junto/index.html` no GitHub Pages.
+
 ## Estrutura
 
 | Pasta | O que tem |

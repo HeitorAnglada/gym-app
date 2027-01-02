@@ -163,6 +163,48 @@ export async function exerciseOutlook(db: Db, exerciseId: string, target: SlotTa
 
 // ---------- começar ----------
 
+/** Um exercício do treino que vai começar. `slot_id` null: não veio de uma ficha deste celular. */
+export interface StartSlot {
+  slot_id: string | null;
+  exercise_id: string;
+  sets_min: number;
+  sets_max: number;
+  reps_min: number;
+  reps_max: number;
+  rest_sec: number;
+  initial_load: number | null;
+}
+
+/** Abre o treino com estes exercícios, já com a carga que o histórico sugere para cada um. */
+export async function createWorkout(db: Db, from: { programId: string | null; routineId: string | null; priorityOnly: boolean }, slots: StartSlot[]): Promise<string> {
+  const wid = newId();
+  const now = nowIso();
+  const rows: { id: string; s: StartSlot; first: SetResult | undefined }[] = [];
+  for (const s of slots) {
+    const target = { setsMin: s.sets_min, setsMax: s.sets_max, repsMin: s.reps_min, repsMax: s.reps_max };
+    const ex = await db.getFirstAsync<{ step_kg: number }>(`SELECT step_kg FROM exercise WHERE id = ?`, s.exercise_id);
+    const o = await exerciseOutlook(db, s.exercise_id, target, ex?.step_kg ?? 2.5, s.initial_load);
+    rows.push({ id: newId(), s, first: o.prefill.sets[0] });
+  }
+  await transaction(db, async (tx) => {
+    await tx.runAsync(
+      `INSERT INTO workout (id, created_at, updated_at, program_id, routine_id, started_at, status, priority_only, current_we_id, phase, last_activity_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'aberto', ?, ?, 'pronto', ?)`,
+      wid, now, now, from.programId, from.routineId, now, from.priorityOnly ? 1 : 0, rows[0]?.id ?? null, now,
+    );
+    for (const [sort, { id, s, first }] of rows.entries()) {
+      await tx.runAsync(
+        `INSERT INTO workout_exercise (id, created_at, updated_at, workout_id, slot_id, exercise_id, sort, status,
+           sets_min, sets_max, reps_min, reps_max, rest_sec, initial_load, next_load, next_reps)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, now, now, wid, s.slot_id, s.exercise_id, sort,
+        s.sets_min, s.sets_max, s.reps_min, s.reps_max, s.rest_sec, s.initial_load, first?.load ?? null, first?.reps ?? null,
+      );
+    }
+  });
+  return wid;
+}
+
 /**
  * Começa o treino da ficha. No modo "só prioridades" entram só os exercícios prioritários.
  * Se já existe um treino aberto (ex.: dois toques rápidos em "Começar"), devolve ele em vez de abrir outro.
@@ -171,38 +213,13 @@ export async function startWorkout(db: Db, routineId: string, priorityOnly: bool
   const open = await getOpenWorkout(db);
   if (open) return open.id;
   const routine = await db.getFirstAsync<{ program_id: string }>(`SELECT program_id FROM routine WHERE id = ?`, routineId);
-  const slots = await db.getAllAsync<{ id: string; main_exercise_id: string; sets_min: number; sets_max: number; reps_min: number; reps_max: number; rest_sec: number; is_priority: number; initial_load: number | null; step_kg: number }>(
-    `SELECT s.id, s.main_exercise_id, s.sets_min, s.sets_max, s.reps_min, s.reps_max, s.rest_sec, s.is_priority, s.initial_load, e.step_kg
-     FROM slot s JOIN exercise e ON e.id = s.main_exercise_id
-     WHERE s.routine_id = ? AND s.${alive} ORDER BY s.sort`,
+  const slots = await db.getAllAsync<StartSlot & { is_priority: number }>(
+    `SELECT id AS slot_id, main_exercise_id AS exercise_id, sets_min, sets_max, reps_min, reps_max, rest_sec, is_priority, initial_load
+     FROM slot WHERE routine_id = ? AND ${alive} ORDER BY sort`,
     routineId,
   );
   const chosen = priorityOnly ? slots.filter((s) => s.is_priority) : slots;
-  const wid = newId();
-  const now = nowIso();
-  const rows: { id: string; s: (typeof chosen)[number]; sort: number; first: SetResult | undefined }[] = [];
-  for (const [i, s] of chosen.entries()) {
-    const target = { setsMin: s.sets_min, setsMax: s.sets_max, repsMin: s.reps_min, repsMax: s.reps_max };
-    const o = await exerciseOutlook(db, s.main_exercise_id, target, s.step_kg, s.initial_load);
-    rows.push({ id: newId(), s, sort: i, first: o.prefill.sets[0] });
-  }
-  await transaction(db, async (tx) => {
-    await tx.runAsync(
-      `INSERT INTO workout (id, created_at, updated_at, program_id, routine_id, started_at, status, priority_only, current_we_id, phase, last_activity_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'aberto', ?, ?, 'pronto', ?)`,
-      wid, now, now, routine?.program_id ?? null, routineId, now, priorityOnly ? 1 : 0, rows[0]?.id ?? null, now,
-    );
-    for (const r of rows) {
-      await tx.runAsync(
-        `INSERT INTO workout_exercise (id, created_at, updated_at, workout_id, slot_id, exercise_id, sort, status,
-           sets_min, sets_max, reps_min, reps_max, rest_sec, initial_load, next_load, next_reps)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?)`,
-        r.id, now, now, wid, r.s.id, r.s.main_exercise_id, r.sort,
-        r.s.sets_min, r.s.sets_max, r.s.reps_min, r.s.reps_max, r.s.rest_sec, r.s.initial_load, r.first?.load ?? null, r.first?.reps ?? null,
-      );
-    }
-  });
-  return wid;
+  return createWorkout(db, { programId: routine?.program_id ?? null, routineId, priorityOnly }, chosen);
 }
 
 // ---------- durante o treino ----------

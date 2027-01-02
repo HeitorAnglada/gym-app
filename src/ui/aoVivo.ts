@@ -5,6 +5,7 @@ import { liveState, runLiveAction, type LiveAction } from '../db/aoVivo.ts';
 import { DATABASE_NAME } from '../db/index.ts';
 import { getSettings } from '../db/settings.ts';
 import { loadWorkout, type WorkoutData } from '../db/workout.ts';
+import { sendToFriend } from '../nuvem/agora.ts';
 import { cancelRestEnd, scheduleRestEnd, setupAlerts, showOngoing } from './alerts.ts';
 import { liveNative, liveOrder } from './aoVivoNative.ts';
 
@@ -39,11 +40,13 @@ export async function syncLive(db: SQLiteDatabase, data: WorkoutData): Promise<v
 
 let connection: Promise<SQLiteDatabase> | null = null;
 let queue: Promise<void> = Promise.resolve();
+let sending: Promise<void> = Promise.resolve();
 
 /** Um botão por vez, na ordem dos toques. */
 export function handleLiveAction(action: LiveAction): Promise<void> {
   queue = queue.then(() => run(action)).catch(() => {});
-  return queue;
+  // com o app fechado, o Android encerra a tarefa quando ela termina: espera o envio ao amigo
+  return queue.then(() => sending);
 }
 
 async function run(action: LiveAction) {
@@ -59,7 +62,10 @@ async function run(action: LiveAction) {
   }
   // a notificação primeiro, para o toque responder na hora
   const data = await loadWorkout(db, result.workoutId);
-  if (data) await syncLive(db, data);
+  if (data) {
+    await syncLive(db, data);
+    sending = sendToFriend(db, data);
+  }
   listeners.forEach((l) => l());
   const { alert } = result;
   if (alert === null) await cancelRestEnd();

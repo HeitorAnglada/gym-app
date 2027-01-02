@@ -21,7 +21,8 @@ export interface GroupsState {
 const STATE_KEY = 'grupos';
 const SHARE_KEY = 'gruposMostra';
 
-async function read<T>(db: SQLiteDatabase, key: string): Promise<T | null> {
+/** Estado em JSON guardado na tabela de ajustes. */
+export async function readJson<T>(db: SQLiteDatabase, key: string): Promise<T | null> {
   const row = await db.getFirstAsync<{ value: string }>(`SELECT value FROM setting WHERE key = ? AND deleted_at IS NULL`, key);
   try {
     return row ? (JSON.parse(row.value) as T) : null;
@@ -30,7 +31,7 @@ async function read<T>(db: SQLiteDatabase, key: string): Promise<T | null> {
   }
 }
 
-async function write(db: SQLiteDatabase, key: string, value: unknown) {
+export async function writeJson(db: SQLiteDatabase, key: string, value: unknown) {
   const now = nowIso();
   await db.runAsync(
     `INSERT INTO setting (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)
@@ -40,15 +41,15 @@ async function write(db: SQLiteDatabase, key: string, value: unknown) {
 }
 
 export async function getGroupsState(db: SQLiteDatabase, uid: string): Promise<GroupsState> {
-  const st = await read<GroupsState>(db, STATE_KEY);
+  const st = await readJson<GroupsState>(db, STATE_KEY);
   return st?.uid === uid ? st : { uid, groups: [], sent: {} };
 }
 
 /** Barato: diz se vale a pena carregar o Firebase para sincronizar. */
-export const hasGroups = async (db: SQLiteDatabase) => !!(await read<GroupsState>(db, STATE_KEY))?.groups.length;
+export const hasGroups = async (db: SQLiteDatabase) => !!(await readJson<GroupsState>(db, STATE_KEY))?.groups.length;
 
-export const saveGroupsState = (db: SQLiteDatabase, state: GroupsState) => write(db, STATE_KEY, state);
+export const saveGroupsState = (db: SQLiteDatabase, state: GroupsState) => writeJson(db, STATE_KEY, state);
 
-export const getShare = async (db: SQLiteDatabase): Promise<Share> => ({ ...DEFAULT_SHARE, ...(await read<Partial<Share>>(db, SHARE_KEY)) });
+export const getShare = async (db: SQLiteDatabase): Promise<Share> => ({ ...DEFAULT_SHARE, ...(await readJson<Partial<Share>>(db, SHARE_KEY)) });
 
-export const saveShare = (db: SQLiteDatabase, share: Share) => write(db, SHARE_KEY, share);
+export const saveShare = (db: SQLiteDatabase, share: Share) => writeJson(db, SHARE_KEY, share);

@@ -9,6 +9,7 @@ import { loadResumo } from '../../db/resumo.ts';
 import { getSettings } from '../../db/settings.ts';
 import { streak } from '../../domain/resumo.ts';
 import { autoFinishStale, deleteWorkout, finishWorkout, getOpenWorkout, loadWorkout, startWorkout, type WorkoutData } from '../../db/workout.ts';
+import { leaveFriend } from '../../nuvem/agora.ts';
 import { clearOngoing } from '../../ui/alerts.ts';
 import { syncLive } from '../../ui/aoVivo.ts';
 import { addDays, dayMonth, MONTH_LONG, sameDay, startOfWeek, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../domain/dates.ts';
@@ -207,6 +208,11 @@ export default function Inicio() {
         )}
 
         <View style={{ flex: 1 }} />
+        {!ow && (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/junto', params: routine ? { r: routine.id } : {} })} style={({ pressed }) => [st.junto, pressed && { opacity: 0.8 }]}>
+            <Text style={st.juntoText}>Treinar junto</Text>
+          </Pressable>
+        )}
         {ow ? (
           <>
             <BigButton title={`Continuar ${ow.routine_code ?? 'treino'}`} onPress={() => router.push({ pathname: '/treino', params: { id: ow.id } })} />
@@ -234,7 +240,7 @@ export default function Inicio() {
                 onPress={() =>
                   showDialog('Descartar o treino aberto?', 'Nada dele fica no histórico.', [
                     { text: 'Voltar', style: 'cancel' },
-                    { text: 'Descartar', style: 'destructive', onPress: async () => { await deleteWorkout(db, ow.id); await clearOngoing(); setTick((n) => n + 1); } },
+                    { text: 'Descartar', style: 'destructive', onPress: async () => { leaveFriend(db, ow.id); await deleteWorkout(db, ow.id); await clearOngoing(); setTick((n) => n + 1); } },
                   ])
                 }
               >
@@ -276,6 +282,8 @@ export default function Inicio() {
 const st = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brand: { fontFamily: fonts.brand, fontSize: 20, color: colors.text, letterSpacing: -0.5 },
+  junto: { minHeight: 52, borderRadius: 18, borderWidth: 1, borderColor: colors.acai, backgroundColor: colors.acaiBg, alignItems: 'center', justifyContent: 'center' },
+  juntoText: { fontFamily: fonts.textSemi, fontSize: 16, color: colors.lilac },
   week: { flexDirection: 'row', gap: 6 },
   day: { flex: 1, alignItems: 'center', gap: 5 },
   dayBox: { width: '100%', maxWidth: 40, aspectRatio: 1, borderRadius: 10, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },

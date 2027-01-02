@@ -48,7 +48,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "backup:heitor": "node scripts/backup-from-plan.ts",
-    "test:regras": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-kargo \"node --import ./scripts/test-hooks.mjs --test src/nuvem/grupos.emu.ts\""
+    "test:regras": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-kargo \"node --import ./scripts/test-hooks.mjs --test --test-concurrency=1 src/nuvem/grupos.emu.ts src/nuvem/dupla.emu.ts\""
   },
   "private": true
 }
