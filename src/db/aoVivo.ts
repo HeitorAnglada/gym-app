@@ -6,6 +6,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { formatLoad } from '../domain/editing.ts';
 import { plannedSets } from '../domain/session.ts';
+import { duoOf, friendLine } from './dupla.ts';
 import { currentExercise, endSet, nextValues, nudgeRunningRest, setNext, startSet, targetOf } from './treino.ts';
 import { exerciseOutlook, getOpenWorkout, loadWorkout, type WorkoutData } from './workout.ts';
 
@@ -51,12 +52,22 @@ export interface LiveState {
   detail: LiveDetail | null;
   /** Quem preenche é syncLive (src/ui/aoVivo.ts), pelos ajustes. Sem ele, nada vai para o relógio. */
   watch?: { alertChannel: string | null } | null;
+  /** Treinando junto: o que o amigo está fazendo, em poucas letras. Também vai para o relógio. */
+  friend: string | null;
 }
 
 /** Sem finalização automática (0 h), a notificação de um treino esquecido ainda some um dia. */
 const FALLBACK_HOURS = 12;
 
 export async function liveState(db: Db, data: WorkoutData, autoFinishHours: number): Promise<LiveState> {
+  const state = await workoutState(db, data, autoFinishHours);
+  const duo = await duoOf(db, data.workout.id);
+  if (!duo) return { ...state, friend: null };
+  const friend = friendLine(duo, data, Date.now()).short;
+  return { ...state, header: `${state.header} · ${friend}`, friend };
+}
+
+async function workoutState(db: Db, data: WorkoutData, autoFinishHours: number): Promise<Omit<LiveState, 'friend'>> {
   const { workout, exercises } = data;
   const lastActivity = new Date(workout.last_activity_at ?? workout.started_at).getTime();
   const expiresAt = lastActivity + (autoFinishHours || FALLBACK_HOURS) * 3600_000;

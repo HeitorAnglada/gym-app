@@ -31,4 +31,5 @@ No kargo do celular, ligue Ajustes > Treino no relógio e inicie um treino.
 - O botão de baixo inicia a série ou o descanso.
 - Tocar na carga abre o ajuste de carga e repetições.
 - No fim do descanso o relógio vibra, mesmo com a tela apagada.
+- Treinando junto, aparece a última série do amigo e quando o aparelho fica livre.
 - Com o treino aberto, o mostrador ganha um atalho para o app.

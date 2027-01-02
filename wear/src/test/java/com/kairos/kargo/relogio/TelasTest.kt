@@ -19,9 +19,9 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val T0 = 1_800_000_000_000L
 
-private fun estado(fase: String, inicio: Long?, alvo: Int?, nome: String = "Supino inclinado com halteres", carga: Double = 62.5, entre: Boolean = false) = """
+private fun estado(fase: String, inicio: Long?, alvo: Int?, nome: String = "Supino inclinado com halteres", carga: Double = 62.5, entre: Boolean = false, amigo: String? = null) = """
   {"header":"série 2 de 4","title":"Descanso","overTitle":null,"text":"x","startedAt":$inicio,"targetSec":$alvo,"actions":[],
-   "expiresAt":${T0 + 3_600_000},"watch":{"alertChannel":"descanso-sv"},
+   "expiresAt":${T0 + 3_600_000},"friend":${amigo?.let { "\"$it\"" }},"watch":{"alertChannel":"descanso-sv"},
    "detail":{"phase":"$fase","routine":"Treino A1","serie":"série 2 de 4","between":$entre,"weId":"we1","done":1,"name":"$nome","load":$carga,"reps":10,"step":2.5}}"""
 
 /** As regras do estado e uma imagem de cada tela (em build/telas), no tamanho de um relógio redondo. */
@@ -46,6 +46,8 @@ class TelasTest {
     treino("5-pequeno", estado("descanso", T0, 120, nome = "Crucifixo invertido no peck deck com pegada neutra", carga = 102.5, entre = true), T0 + 64_000, dp = 192, falhou = true)
     treino("5-grande", estado("descanso", T0, 120, nome = "Crucifixo invertido no peck deck com pegada neutra", carga = 102.5, entre = true), T0 + 64_000, dp = 240)
     treino("6-peso-do-corpo", estado("serie", T0, null, nome = "Prancha", carga = 0.0), T0 + 754_000, enviando = true)
+    treino("3-descanso-junto", estado("descanso", T0, 90, amigo = "Caio 2/4, sua vez"), T0 + 51_000)
+    treino("3-descanso-junto-pequeno", estado("descanso", T0, 90, amigo = "Caio 2/4, sua vez"), T0 + 51_000, dp = 192)
     foto("7-ajuste") { TelaAjuste(Treino.ler(estado("serie", T0, null))!!.detalhe!!, {}, {}, {}) }
     foto("8-ajuste-pequeno", 192) { TelaAjuste(Treino.ler(estado("serie", T0, null, carga = 102.5))!!.detalhe!!, {}, {}, {}) }
     foto("9-vazia-pequeno", 192) { TelaVazia("Nenhum treino aberto", "Inicie o treino no kargo do celular. Lá, em Ajustes, deixe ligado \"Treino no relógio\".") }
@@ -58,6 +60,8 @@ class TelasTest {
     assertTrue(t.passouDoAlvo(T0 + 90_000))
     assertEquals(.5f, t.fracao(T0 + 45_000)!!, .001f)
     assertTrue(t.avisar)
+    assertNull(t.amigo)
+    assertEquals("Caio 2/4", Treino.ler(estado("serie", T0, null, amigo = "Caio 2/4"))!!.amigo)
     assertNull(Treino.ler("não é json"))
     assertNull(Treino.ler("""{"title":"Todas as séries feitas","startedAt":null,"targetSec":null,"expiresAt":1,"detail":null}""")!!.detalhe)
   }

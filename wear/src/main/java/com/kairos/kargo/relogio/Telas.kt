@@ -108,7 +108,8 @@ fun TelaTreino(
       val topo = if (falhou) "sem resposta" else if (d.aSeguir) "a seguir · ${d.serie.removePrefix("série ")}" else d.serie
       Linha(topo, m.sp(12), if (falhou) Cor.laranja else Cor.texto2, Modifier.width(m.lado * .56f))
       Spacer(Modifier.height(2.dp))
-      Linha(d.nome, m.sp(14), modifier = Modifier.width(m.lado * if (m.pequeno) .7f else .76f), linhas = if (m.pequeno) 1 else 2)
+      Linha(d.nome, m.sp(14), modifier = Modifier.width(m.lado * if (m.pequeno) .7f else .76f), linhas = if (m.pequeno || t.amigo != null) 1 else 2)
+      if (t.amigo != null) Linha(t.amigo, m.sp(12), Cor.lilas, Modifier.padding(top = 2.dp).width(m.lado * .76f))
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (t.inicio != null) {
           Row(verticalAlignment = Alignment.Bottom) {

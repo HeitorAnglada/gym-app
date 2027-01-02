@@ -15,7 +15,9 @@ data class Treino(
   /** Som ou vibração ligados nos ajustes do celular. */
   val avisar: Boolean,
   /** null com todas as séries feitas. */
-  val detalhe: Detalhe?
+  val detalhe: Detalhe?,
+  /** Treinando junto: "Caio 2/4, sua vez". null = sozinho. */
+  val amigo: String? = null
 ) {
   enum class Fase { PRONTO, SERIE, DESCANSO }
 
@@ -52,6 +54,7 @@ data class Treino(
           inicio = if (o.isNull("startedAt")) null else o.getLong("startedAt"),
           alvoSeg = if (o.isNull("targetSec")) null else o.getInt("targetSec").takeIf { it > 0 },
           expira = o.getLong("expiresAt"),
+          amigo = if (o.isNull("friend")) null else o.getString("friend"),
           avisar = o.optJSONObject("watch")?.isNull("alertChannel") == false,
           detalhe = d?.let {
             Detalhe(

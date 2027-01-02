@@ -1,5 +1,5 @@
 /**
- * Conta Google (só para os grupos) e a conexão com o Firebase do kargo. O treino não depende
+ * Conta Google (só para os grupos e o treino junto) e a conexão com o Firebase do kargo. O treino não depende
  * de nada daqui.
  */
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -14,7 +14,7 @@ import { GroupError, isDenied, type Me } from './grupos.ts';
 
 // Identificação pública do projeto (vai dentro de qualquer APK). Quem protege os dados são as
 // regras em firestore.rules, não esta chave.
-const app = initializeApp({
+export const cloudApp = initializeApp({
   apiKey: 'AIzaSyA9OW2R7S-kGRttgGuwjOfl1HH3G87YBks',
   projectId: 'kargo-ec2a1',
   appId: '1:927024214002:android:c236e90daded842b41856b',
@@ -23,8 +23,8 @@ const WEB_CLIENT_ID = '927024214002-1pqlqp1qbp0m9f6ejbr4mkunqeumq09r.apps.google
 
 // só existe na versão do pacote para React Native, que os tipos padrão não mostram
 const { getReactNativePersistence } = FirebaseAuth as unknown as { getReactNativePersistence: (s: typeof AsyncStorage) => FirebaseAuth.Persistence };
-const auth = FirebaseAuth.initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
-export const cloud = getFirestore(app);
+const auth = FirebaseAuth.initializeAuth(cloudApp, { persistence: getReactNativePersistence(AsyncStorage) });
+export const cloud = getFirestore(cloudApp);
 
 GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
 
