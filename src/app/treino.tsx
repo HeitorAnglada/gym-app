@@ -20,9 +20,11 @@ import { formatLoad, parseLoad, parseStep, STEP_OPTIONS } from '../domain/editin
 import { addLoad } from '../domain/progression.ts';
 import { formatClock } from '../domain/rest.ts';
 import { afterSet, describeSets, plannedSets, upcoming } from '../domain/session.ts';
+import { leaveFriend, sendToFriend } from '../nuvem/agora.ts';
 import { askPermission, buzz, cancelRestEnd, clearOngoing, restEndNow, scheduleRestEnd, setupAlerts } from '../ui/alerts.ts';
 import { onLiveAction, syncLive } from '../ui/aoVivo.ts';
 import { BigButton, Chips, Field, Input, Label, LinkText, Muted, Option, Sheet, SheetActions, Stepper, s } from '../ui/components.tsx';
+import { DuoStrip } from '../ui/Dupla.tsx';
 import { MovementAnimation } from '../ui/MovementAnimation.tsx';
 import { MusicBar } from '../ui/MusicBar.tsx';
 import { colors, fonts, radius } from '../ui/theme.ts';
@@ -65,6 +67,8 @@ export default function Treino() {
   const [loadText, setLoadText] = useState('');
   const [stepText, setStepText] = useState('');
   const [showMove, setShowMove] = useState(false);
+  /** Nome de quem está treinando junto. */
+  const [withFriend, setWithFriend] = useState<string | null>(null);
   /** Descanso (início|alvo) que já teve aviso com a tela aberta. */
   const alerted = useRef<string | null>(null);
   const permission = useRef(false);
@@ -74,7 +78,10 @@ export default function Treino() {
   const reload = useCallback(async () => {
     const d = await loadWorkout(db, id);
     setData(d);
-    if (d) syncLive(db, d);
+    if (d) {
+      syncLive(db, d);
+      sendToFriend(db, d);
+    }
     return d;
   }, [db, id]);
 
@@ -201,6 +208,9 @@ export default function Treino() {
   const allSets = exercises.flatMap((e) => e.sets.map((x) => ({ ...x, name: e.name, weId: e.id })));
   const lastLogged = allSets.sort((a, b) => (a.set_ended_at ?? '').localeCompare(b.set_ended_at ?? '')).at(-1) ?? null;
 
+  /** Fora da ficha. Num treino avulso, recebido de um amigo, nenhum é. */
+  const isExtra = (e: WorkoutExerciseRow) => !e.slot_id && !!workout.routine_id;
+
   // ---------- ações ----------
 
   const doStartSet = () =>
@@ -280,6 +290,7 @@ export default function Treino() {
             if (busy.current) return;
             busy.current = true;
             try {
+              leaveFriend(db, workout.id);
               await deleteWorkout(db, workout.id);
               await cancelRestEnd().catch(() => {});
               await clearOngoing();
@@ -404,7 +415,7 @@ export default function Treino() {
     <Muted>
       {range(planned.min, planned.max)} × {range(current.reps_min, current.reps_max)} · descanso {formatClock(current.rest_sec)}
       {outlook ? ` · feito ${outlook.timesDone}×` : ''}
-      {!current.slot_id ? ' · extra' : ''}
+      {isExtra(current) ? ' · extra' : ''}
     </Muted>
   );
 
@@ -422,6 +433,8 @@ export default function Treino() {
             <Text style={st.pillText}>opções</Text>
           </Pressable>
         </View>
+
+        <DuoStrip data={data} now={now} vibrate={!!settings?.vibrate} onDuo={setWithFriend} />
 
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
           {!current ? (
@@ -458,7 +471,7 @@ export default function Treino() {
                 <>
                   <Label>ou escolha outro</Label>
                   <View style={{ gap: 6 }}>
-                    {queue.map((e) => <QueueRow key={e.id} we={e} onPress={() => goTo(e)} />)}
+                    {queue.map((e) => <QueueRow key={e.id} we={e} extra={isExtra(e)} onPress={() => goTo(e)} />)}
                   </View>
                 </>
               )}
@@ -523,7 +536,7 @@ export default function Treino() {
               {queue.length > 0 && workout.phase !== 'serie' && (
                 <View style={{ gap: 6, marginTop: 4 }}>
                   <Label>a seguir</Label>
-                  {queue.slice(0, 3).map((e) => <QueueRow key={e.id} we={e} onPress={() => goTo(e)} />)}
+                  {queue.slice(0, 3).map((e) => <QueueRow key={e.id} we={e} extra={isExtra(e)} onPress={() => goTo(e)} />)}
                   {queue.length > 3 && <LinkText onPress={() => setSheet('lista')}>ver todos ({total})</LinkText>}
                 </View>
               )}
@@ -565,7 +578,7 @@ export default function Treino() {
                   <Text style={st.statusText}>{e.status === 'feito' ? '✓' : e.status === 'pulado' ? '–' : ''}</Text>
                 </View>
                 <Text style={[st.rowName, e.status === 'pulado' && { color: colors.grey, textDecorationLine: 'line-through' }]} numberOfLines={1}>
-                  {e.is_priority ? '⭐ ' : ''}{!e.slot_id ? '+ ' : ''}{e.name}
+                  {e.is_priority ? '⭐ ' : ''}{isExtra(e) ? '+ ' : ''}{e.name}
                 </Text>
                 <Muted style={{ fontSize: 12 }}>{detail}</Muted>
               </View>
@@ -616,6 +629,7 @@ export default function Treino() {
           </>
         )}
         <Label>treino</Label>
+        {withFriend && <Option title="Parar de treinar junto" detail={`o seu treino continua, sem ${withFriend}`} onPress={() => { setSheet(null); setWithFriend(null); leaveFriend(db, workout.id).then(reload); }} />}
         <Option title="Finalizar treino" detail="o que já fez fica no histórico" onPress={() => { setSheet(null); finish(); }} />
         <Option title="Cancelar treino" detail="apaga este treino, nada fica no histórico" danger onPress={cancelWorkout} />
       </Sheet>
@@ -765,12 +779,12 @@ function NudgeButton({ title, onPress }: { title: string; onPress: () => void })
 }
 
 /** Um exercício da fila: toque para ir para ele. */
-function QueueRow({ we, onPress }: { we: WorkoutExerciseRow; onPress: () => void }) {
+function QueueRow({ we, extra, onPress }: { we: WorkoutExerciseRow; extra: boolean; onPress: () => void }) {
   const p = plannedSets(we.sets_min, we.sets_max, we.sets_adjust);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.queue, pressed && { backgroundColor: colors.card2 }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={st.queueName} numberOfLines={1}>{we.is_priority ? '⭐ ' : ''}{!we.slot_id ? '+ ' : ''}{we.name}</Text>
+        <Text style={st.queueName} numberOfLines={1}>{we.is_priority ? '⭐ ' : ''}{extra ? '+ ' : ''}{we.name}</Text>
         <Muted style={{ fontSize: 12 }}>{we.sets.length > 0 ? `${we.sets.length} de ${p.min} feitas` : `${range(p.min, p.max)} × ${range(we.reps_min, we.reps_max)}`}</Muted>
       </View>
       <Text style={st.queueGo}>ir ›</Text>

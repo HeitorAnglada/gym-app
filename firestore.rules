@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Regras dos grupos do kargo. Cole em Firebase › Firestore › Rules › Publish.
+// Regras dos grupos e do treino junto do kargo. Cole em Firebase › Firestore › Rules › Publish.
 // Testes: npm run test:regras (ver README).
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -33,6 +33,55 @@ service cloud.firestore {
         && text(request.resource.data.by, 40)
         && request.resource.data.expires is timestamp;
       allow delete: if isMember(resource.data.groupId);
+    }
+
+    // Treino junto: um documento por dupla. O código do convite (130 bits) é o próprio id.
+    match /duplas/{code} {
+      function was() { return resource.data; }
+      function now() { return request.resource.data; }
+      function only(keys) { return now().diff(was()).affectedKeys().hasOnly(keys); }
+      function isHost() { return was().host.uid == me(); }
+      function isGuest() { return was().guest != null && was().guest.uid == me(); }
+
+      function myself(p) {
+        return p.keys().hasOnly(['uid', 'name', 'photo']) && p.uid == me() && text(p.name, 40)
+          && (p.photo == null || (p.photo is string && p.photo.size() <= 500 && p.photo.matches('https://[a-z0-9]+[.]googleusercontent[.]com/.*')));
+      }
+      function validSet(s) {
+        return s == null || (s.keys().hasOnly(['key', 'name', 'n', 'of', 'at'])
+          && text(s.key, 70) && text(s.name, 60) && count(s.n, 100) && count(s.of, 100) && s.at is int);
+      }
+      function validEnd(e) {
+        return e == null || (e.keys().hasOnly(['how', 'exercises', 'minutes', 'records'])
+          && e.how in ['fim', 'saiu'] && count(e.exercises, 100) && count(e.minutes, 1440)
+          && e.records is list && e.records.size() <= 3);
+      }
+      // `sent` só cresce: um envio atrasado não passa por cima do mais novo
+      function validProgress(p, old) {
+        return p.keys().hasOnly(['sets', 'last', 'next', 'end', 'cheer', 'sent', 'saved'])
+          && count(p.sets, 500) && validSet(p.last) && (p.next == null || text(p.next, 60)) && validEnd(p.end)
+          && p.cheer is bool && p.saved == request.time && p.sent is int && (old == null || p.sent > old.sent);
+      }
+
+      allow get: if signedIn() && (resource == null || isHost() || isGuest() || (was().guest == null && was().expires > request.time));
+      allow create: if signedIn() && code.matches('[A-Z2-7]{26}')
+        && now().keys().hasOnly(['host', 'guest', 'treino', 'ficha', 'createdAt', 'expires', 'started', 'a', 'b'])
+        && myself(now().host) && now().guest == null && now().started == null && now().a == null && now().b == null
+        && text(now().treino, 20) && text(now().ficha, 8000)
+        && now().createdAt == request.time
+        && now().expires is timestamp && now().expires <= request.time + duration.value(3, 'h');
+      allow update: if signedIn() && (
+        // entrar
+        (was().guest == null && was().started == null && was().expires > request.time && !isHost()
+          && only(['guest']) && myself(now().guest))
+        // desistir antes de começar
+        || (isGuest() && was().started == null && only(['guest']) && now().guest == null)
+        // começar
+        || (isHost() && was().guest != null && was().started == null && only(['started']) && now().started == request.time)
+        // cada um o seu andamento
+        || (isHost() && was().started != null && only(['a']) && validProgress(now().a, was().a))
+        || (isGuest() && was().started != null && only(['b']) && validProgress(now().b, was().b)));
+      allow delete: if signedIn() && isHost();
     }
 
     match /groups/{gid} {

@@ -42,6 +42,9 @@ export interface SharedProgram {
   routines: SharedRoutine[];
 }
 
+const NAME_BY_KEY = new Map(CATALOG.map((c) => [c.key, c.name]));
+export const exerciseName = (e: SharedExercise) => ('key' in e ? (NAME_BY_KEY.get(e.key) ?? e.key) : e.name);
+
 /** Erro com texto pronto para a tela. */
 export class ShareError extends Error {}
 

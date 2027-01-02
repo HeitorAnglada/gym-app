@@ -73,7 +73,7 @@ export function SummaryList({ data, up, onPressExercise, onPressSet }: {
         <View key={e.id} style={st.row}>
           <Pressable onPress={() => onPressExercise?.(e)} style={{ flex: 1 }}>
             <Text style={[st.name, e.status === 'pulado' && st.skipped, up.has(e.id) && { color: colors.green }]}>
-              {up.has(e.id) ? '⬆ ' : ''}{!e.slot_id ? '+ ' : ''}{e.name}
+              {up.has(e.id) ? '⬆ ' : ''}{!e.slot_id && data.workout.routine_id ? '+ ' : ''}{e.name}
             </Text>
             {e.note ? <Muted style={{ fontSize: 11 }}>obs.: {e.note}</Muted> : null}
           </Pressable>
@@ -88,7 +88,7 @@ export function SummaryList({ data, up, onPressExercise, onPressSet }: {
               ))}
             </View>
           ) : (
-            <Text style={st.val}>{!e.slot_id ? 'extra · ' : ''}{describeSets(e.sets)}</Text>
+            <Text style={st.val}>{!e.slot_id && data.workout.routine_id ? 'extra · ' : ''}{describeSets(e.sets)}</Text>
           )}
         </View>
       ))}

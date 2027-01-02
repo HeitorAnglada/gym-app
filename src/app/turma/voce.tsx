@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cloud, cloudError, deleteAccount, signOut, useMe } from '../../nuvem/conta.ts';
 import { fetchMyGroups, leaveGroup } from '../../nuvem/grupos.ts';
+import { closeOld } from '../../nuvem/duplaAoVivo.ts';
 import { syncInBackground } from '../../nuvem/agora.ts';
 import { rememberGroups } from '../../nuvem/sync.ts';
 import { forgetGroups } from '../../nuvem/useGrupos.ts';
@@ -47,6 +48,7 @@ export default function Voce() {
             const done = await deleteAccount(async () => {
               for (const g of await fetchMyGroups(cloud, me.uid)) await leaveGroup(cloud, me.uid, g.id);
               await rememberGroups(db, me.uid, () => []);
+              await closeOld(db);
             });
             if (!done) return;
             forgetGroups();

@@ -60,6 +60,27 @@ export async function readSharedProgram(db: Db, programId: string): Promise<Shar
   return shared;
 }
 
+/** Acha aqui o exercício que veio de outra pessoa, ou cria. */
+export async function exerciseFinder(tx: Db): Promise<(e: SharedExercise) => Promise<string>> {
+  const now = nowIso();
+  const exercises = await tx.getAllAsync<{ id: string; builtin_key: string | null; name: string }>(`SELECT id, builtin_key, name FROM exercise WHERE ${alive}`);
+  return async (e) => {
+    const found = 'key' in e ? exercises.find((x) => x.builtin_key === e.key) : exercises.find((x) => sameName(x.name, e.name));
+    if (found) return found.id;
+    // exercício novo do catálogo que este banco, criado por uma versão antiga, ainda não tem
+    const fromCatalog = 'key' in e ? CATALOG.find((c) => c.key === e.key) : undefined;
+    const data = 'key' in e ? fromCatalog : e;
+    if (!data) throw new Error('Essa ficha usa um exercício que o seu kargo ainda não tem.');
+    const row = { id: newId(), builtin_key: fromCatalog?.key ?? null, name: data.name };
+    await tx.runAsync(
+      `INSERT INTO exercise (id, created_at, updated_at, builtin_key, name, muscle_group, equipment, kind, step_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      row.id, now, now, row.builtin_key, row.name, data.muscle, data.equipment, data.kind ?? 'carga', DEFAULT_STEP[data.equipment],
+    );
+    exercises.push(row);
+    return row.id;
+  };
+}
+
 /**
  * Grava a ficha recebida como uma ficha nova, sem mexer nas outras. Só entra em uso sozinha
  * quando não há nenhuma em uso. Exercício criado por quem mandou vira o que já existe aqui com
@@ -78,22 +99,7 @@ export async function importSharedProgram(db: Db, shared: SharedProgram): Promis
       programId, now, now, taken ? copyName(shared.name, names) : shared.name, existing.some((p) => p.is_active) ? 0 : 1, (sort?.m ?? 0) + 1,
     );
 
-    const exercises = await tx.getAllAsync<{ id: string; builtin_key: string | null; name: string }>(`SELECT id, builtin_key, name FROM exercise WHERE ${alive}`);
-    const exerciseId = async (e: SharedExercise): Promise<string> => {
-      const found = 'key' in e ? exercises.find((x) => x.builtin_key === e.key) : exercises.find((x) => sameName(x.name, e.name));
-      if (found) return found.id;
-      // exercício novo do catálogo que este banco, criado por uma versão antiga, ainda não tem
-      const fromCatalog = 'key' in e ? CATALOG.find((c) => c.key === e.key) : undefined;
-      const data = 'key' in e ? fromCatalog : e;
-      if (!data) throw new Error('Essa ficha usa um exercício que o seu kargo ainda não tem.');
-      const row = { id: newId(), builtin_key: fromCatalog?.key ?? null, name: data.name };
-      await tx.runAsync(
-        `INSERT INTO exercise (id, created_at, updated_at, builtin_key, name, muscle_group, equipment, kind, step_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        row.id, now, now, row.builtin_key, row.name, data.muscle, data.equipment, data.kind ?? 'carga', DEFAULT_STEP[data.equipment],
-      );
-      exercises.push(row);
-      return row.id;
-    };
+    const exerciseId = await exerciseFinder(tx);
 
     for (const [ri, r] of shared.routines.entries()) {
       const routineId = newId();
