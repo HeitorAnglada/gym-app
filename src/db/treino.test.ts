@@ -454,7 +454,7 @@ describe('treino do começo ao fim', () => {
     assert.equal(await autoFinishStale(db, 0), false, '"nunca" desliga');
   });
 
-  test('só prioridades leva só os exercícios com ⭐', async () => {
+  test('só prioridades leva só os exercícios prioritários', async () => {
     const b = await routineId('B');
     const slots = await listSlots(db, b);
     await updateSlot(db, slots[0].id, { is_priority: 1 });

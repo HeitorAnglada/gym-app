@@ -22,7 +22,7 @@ import { formatClock } from '../domain/rest.ts';
 import { afterSet, describeSets, plannedSets, upcoming } from '../domain/session.ts';
 import { askPermission, buzz, cancelRestEnd, clearOngoing, restEndNow, scheduleRestEnd, setupAlerts } from '../ui/alerts.ts';
 import { onLiveAction, syncLive } from '../ui/aoVivo.ts';
-import { BigButton, Chips, Field, Input, Label, LinkText, Muted, Option, Sheet, SheetActions, Stepper, s } from '../ui/components.tsx';
+import { BigButton, Chips, Field, Input, Label, LinkText, Muted, Option, PriorityBar, priorityLabel, Sheet, SheetActions, Stepper, s } from '../ui/components.tsx';
 import { MovementAnimation } from '../ui/MovementAnimation.tsx';
 import { MusicBar } from '../ui/MusicBar.tsx';
 import { colors, fonts, radius } from '../ui/theme.ts';
@@ -446,7 +446,10 @@ export default function Treino() {
 
               <Label>a seguir</Label>
               <View style={st.nextCard}>
-                <Text style={st.name}>{current.is_priority ? '⭐ ' : ''}{current.name}</Text>
+                <View style={!!current.is_priority && { paddingLeft: 14 }}>
+                  <PriorityBar on={current.is_priority} style={{ left: 0, top: 5, bottom: 5 }} />
+                  <Text style={st.name} accessibilityLabel={priorityLabel(current.name, current.is_priority)}>{current.name}</Text>
+                </View>
                 {meta}
                 {lastLine}
                 {nextSetLine}
@@ -466,7 +469,10 @@ export default function Treino() {
           ) : (
             <>
               {/* ---------- exercício em andamento ---------- */}
-              <Text style={st.name}>{current.is_priority ? '⭐ ' : ''}{current.name}</Text>
+              <View style={!!current.is_priority && { paddingLeft: 14 }}>
+                <PriorityBar on={current.is_priority} style={{ left: 0, top: 5, bottom: 5 }} />
+                <Text style={st.name} accessibilityLabel={priorityLabel(current.name, current.is_priority)}>{current.name}</Text>
+              </View>
               <View style={{ marginTop: -6 }}>{meta}</View>
               {lastLine}
               {actions}
@@ -561,11 +567,12 @@ export default function Treino() {
           return (
             <Pressable key={e.id} onPress={() => goTo(e)} onLongPress={() => doToggleSkip(e)} delayLongPress={350}>
               <View style={[st.row, isCur && st.rowCur]}>
+                <PriorityBar on={e.is_priority} style={{ left: 0 }} />
                 <View style={[st.status, e.status === 'feito' && st.statusOk, isCur && st.statusCur]}>
                   <Text style={st.statusText}>{e.status === 'feito' ? '✓' : e.status === 'pulado' ? '–' : ''}</Text>
                 </View>
-                <Text style={[st.rowName, e.status === 'pulado' && { color: colors.grey, textDecorationLine: 'line-through' }]} numberOfLines={1}>
-                  {e.is_priority ? '⭐ ' : ''}{!e.slot_id ? '+ ' : ''}{e.name}
+                <Text style={[st.rowName, e.status === 'pulado' && { color: colors.grey, textDecorationLine: 'line-through' }]} numberOfLines={1} accessibilityLabel={priorityLabel(e.name, e.is_priority)}>
+                  {!e.slot_id ? '+ ' : ''}{e.name}
                 </Text>
                 <Muted style={{ fontSize: 12 }}>{detail}</Muted>
               </View>
@@ -769,8 +776,9 @@ function QueueRow({ we, onPress }: { we: WorkoutExerciseRow; onPress: () => void
   const p = plannedSets(we.sets_min, we.sets_max, we.sets_adjust);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.queue, pressed && { backgroundColor: colors.card2 }]}>
+      <PriorityBar on={we.is_priority} style={{ left: 5 }} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={st.queueName} numberOfLines={1}>{we.is_priority ? '⭐ ' : ''}{!we.slot_id ? '+ ' : ''}{we.name}</Text>
+        <Text style={st.queueName} numberOfLines={1} accessibilityLabel={priorityLabel(we.name, we.is_priority)}>{!we.slot_id ? '+ ' : ''}{we.name}</Text>
         <Muted style={{ fontSize: 12 }}>{we.sets.length > 0 ? `${we.sets.length} de ${p.min} feitas` : `${range(p.min, p.max)} × ${range(we.reps_min, we.reps_max)}`}</Muted>
       </View>
       <Text style={st.queueGo}>ir ›</Text>

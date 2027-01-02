@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATALOG } from '../data/catalog.ts';
 import { importSharedProgram } from '../db/compartilhar.ts';
 import { decodeProgram, findCode, ShareError, type SharedExercise, type SharedProgram } from '../domain/compartilhar.ts';
-import { BigButton, Card, Field, Input, LinkText, Muted, ScreenTitle, s } from '../ui/components.tsx';
+import { BigButton, Card, Field, Input, LinkText, Muted, PriorityBar, priorityLabel, ScreenTitle, s } from '../ui/components.tsx';
 import { showDialog } from '../ui/dialog.tsx';
 import { readQrCode } from '../ui/lerQr.ts';
 import { Text } from '../ui/text.tsx';
@@ -88,7 +88,8 @@ export default function Importar() {
                 </Text>
                 {r.slots.map((slot, k) => (
                   <View key={k} style={st.row}>
-                    <Text style={st.exercise}>{slot.priority ? '⭐ ' : ''}{exerciseName(slot.main)}</Text>
+                    <PriorityBar on={slot.priority} style={{ top: 1, bottom: 1 }} />
+                    <Text style={st.exercise} accessibilityLabel={priorityLabel(exerciseName(slot.main), slot.priority)}>{exerciseName(slot.main)}</Text>
                     <Text style={st.range}>{slot.sets} × {slot.repsMin === slot.repsMax ? slot.repsMin : `${slot.repsMin}–${slot.repsMax}`}</Text>
                   </View>
                 ))}

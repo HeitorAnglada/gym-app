@@ -164,7 +164,7 @@ export async function exerciseOutlook(db: Db, exerciseId: string, target: SlotTa
 // ---------- começar ----------
 
 /**
- * Começa o treino da ficha. No modo "só prioridades" entram só os exercícios com ⭐.
+ * Começa o treino da ficha. No modo "só prioridades" entram só os exercícios prioritários.
  * Se já existe um treino aberto (ex.: dois toques rápidos em "Começar"), devolve ele em vez de abrir outro.
  */
 export async function startWorkout(db: Db, routineId: string, priorityOnly: boolean): Promise<string> {

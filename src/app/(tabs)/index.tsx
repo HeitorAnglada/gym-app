@@ -239,7 +239,7 @@ export default function Inicio() {
               <LinkText muted onPress={() => setPicking(true)}>trocar treino</LinkText>
               {routine.priorities > 0 && (
                 <LinkText onPress={() => start(routine.id, true)}>
-                  só prioridades ⭐ · {routine.priorities}
+                  só prioridades · {routine.priorities}
                 </LinkText>
               )}
             </View>
